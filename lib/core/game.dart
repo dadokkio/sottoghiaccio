@@ -236,9 +236,14 @@ class Game {
     _fall = 0;
     _rest = 0;
     spawnedAt = time;
-    if (!fits(piece)) {
-      _lose(Cause.block);
-      return;
+    // Pozzo pieno: il ghiaccio scende e frantuma le macerie.
+    // Si perde solo se arriva a lei, come il soffitto dell'originale.
+    while (!fits(piece)) {
+      _lowerIce(1);
+      fx.add(Fx(FxKind.attack, text: 'Macerie frantumate!', y: ice + 2));
+      _check();
+      if (!playing) return;
+      piece = piece.moved(dy: 1);
     }
     _current = _Saved(this);
   }

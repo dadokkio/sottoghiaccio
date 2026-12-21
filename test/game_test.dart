@@ -69,4 +69,17 @@ void main() {
     g.receiveIce(rows);
     expect(g.status, Status.lose);
   });
+
+  test('il pozzo pieno abbassa il ghiaccio invece di far perdere', () {
+    final g = Game(0, seed: 3);
+    for (var y = 0; y < 3; y++) {
+      for (var x = 0; x < cols; x++) {
+        if (x != 7) g.grid[y][x] = Cell.rubble;
+      }
+    }
+    g.hold();
+    expect(g.playing, isTrue);
+    expect(g.ice, greaterThan(0));
+    expect(g.fits(g.piece), isTrue);
+  });
 }
