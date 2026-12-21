@@ -516,7 +516,7 @@ class _GameScreenState extends State<GameScreen>
         const SizedBox(height: 12),
         if (_level == 0) ...[
           Text(
-            tr('La palombara cammina da sola: i pallini gialli mostrano i suoi prossimi passi. Aprile la strada con le righe, oppure guidala su vetri e casse.\n\n', 'The diver walks on her own: the yellow dots show her next steps. Clear lines to open her way, or guide her onto glass and crates.\n\n')
+            tr('La palombara cammina da sola: i pallini gialli mostrano i suoi prossimi passi. Aprile la strada con le righe, oppure guidala su vetri e casse.\n\n', 'The diver walks on her own: the yellow dots show her next steps. Clear lines to open her way, or guide her onto glass and crates.\n\n') +
             tr('Sul campo: trascina per spostare, tocca per ruotare, scorri veloce in basso per far cadere.', 'On the board: drag to move, tap to rotate, swipe down fast to drop.'),
             style: bodyStyle,
           ),

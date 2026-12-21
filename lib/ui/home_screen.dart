@@ -76,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             fontSize: 22, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 4),
                     Text(
-                      tr('Piani sempre nuovi e sempre più profondi. Ogni tre piani scegli un potenziamento; se perdi ricominci da capo.', 'New floors, ever deeper. Every three floors you pick an upgrade; lose and you start over.')
+                      tr('Piani sempre nuovi e sempre più profondi. Ogni tre piani scegli un potenziamento; se perdi ricominci da capo.', 'New floors, ever deeper. Every three floors you pick an upgrade; lose and you start over.') +
                       '${Store.bestDepth > 0 ? tr(' Record: ${Store.bestDepth} piani.', ' Best: ${Store.bestDepth} floors.') : ''}',
                       style: bodyStyle,
                     ),
