@@ -130,8 +130,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<Widget> _adventure() => [
         Text(
-          tr('Dieci livelli fatti a mano. Ognuno presenta un blocco speciale nuovo.',
-              'Ten handmade levels. Each one introduces a new special block.'),
+          tr('${levels.length} livelli fatti a mano. I primi presentano un blocco speciale alla volta, poi si mescolano.',
+              '${levels.length} handmade levels. The first ones introduce one special block at a time, then they mix.'),
           style: bodyStyle,
         ),
         const SizedBox(height: 14),

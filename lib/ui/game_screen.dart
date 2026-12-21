@@ -133,16 +133,16 @@ class _GameScreenState extends State<GameScreen>
       if (!_g.playing || !(foe?.game.playing ?? true)) _beginOutro();
     } else if (_veil == _Veil.outro) {
       final k = _me.clock - (_me.outroAt ?? _me.clock);
-      if (_me.outroWin && _outroBeat == 0 && k > 2000) {
+      if (_me.outroWin && _outroBeat == 0 && k > 3000) {
         _outroBeat = 1;
         Sfx.play('crate');
         _buzz(HapticFeedback.mediumImpact);
       }
-      if (_me.outroWin && _outroBeat == 1 && k > 2400) {
+      if (_me.outroWin && _outroBeat == 1 && k > 3400) {
         _outroBeat = 2;
         Sfx.play('win');
       }
-      if (k > (_me.outroWin ? 4800 : 1300)) _finish();
+      if (k > (_me.outroWin ? 5800 : 1300)) _finish();
     }
     _me.advance(ms);
     _foe?.advance(ms);
@@ -521,7 +521,8 @@ class _GameScreenState extends State<GameScreen>
           children: [
             Positioned(
               left: 0,
-              bottom: 0,
+              bottom: Store.swapButtons ? null : 0,
+              top: Store.swapButtons ? 0 : null,
               child: _PadButton(
                 icon: Icons.vertical_align_bottom,
                 caption: tr('Cala', 'Drop'),
@@ -533,7 +534,8 @@ class _GameScreenState extends State<GameScreen>
             ),
             Positioned(
               right: 0,
-              top: 0,
+              top: Store.swapButtons ? null : 0,
+              bottom: Store.swapButtons ? 0 : null,
               child: _PadButton(
                 icon: Icons.rotate_right,
                 caption: tr('Ruota', 'Rotate'),
@@ -666,7 +668,7 @@ class _GameScreenState extends State<GameScreen>
         const SizedBox(height: 10),
         Text(stats, style: bodyStyle),
         const SizedBox(height: 16),
-        BigButton(last ? tr('Rigioca il 10', 'Replay level 10') : tr('Livello ${_level + 2}', 'Level ${_level + 2}'),
+        BigButton(last ? tr('Rigioca il ${levels.length}', 'Replay level ${levels.length}') : tr('Livello ${_level + 2}', 'Level ${_level + 2}'),
             onTap: () => _again(last ? _level : _level + 1)),
         _exit,
       ];

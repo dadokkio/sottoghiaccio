@@ -255,7 +255,9 @@ class BoardPainter extends CustomPainter {
   void _outro(Canvas canvas, Game g, double s, double w, double h, double t) {
     final at = view.outroAt;
     if (at == null || !view.outroWin) return;
-    final k = t - at;
+    // Prima un secondo per vederla toccare il fondale.
+    final k = t - at - 1000;
+    if (k < 0) return;
     final fade = (k / 700).clamp(0.0, 1.0);
     final area = Rect.fromLTWH(0, 0, w, h);
     canvas.saveLayer(area, Paint()..color = Color.fromRGBO(0, 0, 0, fade));

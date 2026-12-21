@@ -16,6 +16,7 @@ class Store {
   static bool haptics = true;
   static bool showPath = true;
   static bool leftHanded = false;
+  static bool swapButtons = false;
 
   static Future<void> load() async {
     final p = _prefs = await SharedPreferences.getInstance();
@@ -26,6 +27,7 @@ class Store {
     mode = p.getInt('mode') ?? 0;
     showPath = p.getBool('showPath') ?? true;
     leftHanded = p.getBool('leftHanded') ?? false;
+    swapButtons = p.getBool('swapButtons') ?? false;
     final device = PlatformDispatcher.instance.locale.languageCode;
     final saved = p.getString('lang') ?? (device == 'it' ? 'it' : 'en');
     lang = saved == 'en' ? Lang.en : Lang.it;
@@ -67,6 +69,11 @@ class Store {
   static void setLeftHanded(bool v) {
     leftHanded = v;
     _prefs?.setBool('leftHanded', v);
+  }
+
+  static void setSwapButtons(bool v) {
+    swapButtons = v;
+    _prefs?.setBool('swapButtons', v);
   }
 
   static void setLang(Lang l) {

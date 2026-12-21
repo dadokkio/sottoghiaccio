@@ -87,8 +87,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       tr('I pallini gialli che mostrano dove andrà la palombara', 'The yellow dots that show where the diver will go'),
                       Store.showPath, Store.setShowPath),
                   _switch(tr('Comandi per mancini', 'Left-handed controls'),
-                      tr('Il pulsante Cala passa a sinistra', 'The Drop button moves to the left'),
+                      tr('Croce a destra, bottoni a sinistra', 'D-pad on the right, buttons on the left'),
                       Store.leftHanded, Store.setLeftHanded),
+                  _switch(tr('Inverti Ruota e Cala', 'Swap Rotate and Drop'),
+                      tr('Cala in alto, Ruota in basso', 'Drop on top, Rotate below'),
+                      Store.swapButtons, Store.setSwapButtons),
                   const SizedBox(height: 24),
                   Text(tr('Progressi', 'Progress'),
                       style: const TextStyle(
