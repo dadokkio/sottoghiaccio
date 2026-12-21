@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 
 import '../audio.dart';
 import '../core/bot.dart';
+import '../core/floors.dart';
+import '../core/perks.dart';
 import '../core/game.dart';
 import '../core/levels.dart';
 import '../store.dart';
@@ -18,8 +20,11 @@ import 'style.dart';
 enum _Veil { none, intro, pause, end }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, this.level = 0, this.rival});
+  const GameScreen({super.key, this.level = 0, this.rival, this.descent = false});
   final int level;
+
+  /// Discesa a piani generati.
+  final bool descent;
 
   /// Se c'è, è una sfida contro l'IA.
   final Skill? rival;
@@ -41,6 +46,12 @@ class _GameScreenState extends State<GameScreen>
   _Veil _veil = _Veil.none;
   String _hudKey = '';
   double _alarm = 0;
+  int _depth = 0;
+  final Perks _perks = Perks();
+  final Random _rnd = Random();
+  List<Perk> _offer = [];
+
+  bool get _descent => widget.descent;
 
   bool get _versus => widget.rival != null;
   Game get _g => _me.game;
@@ -68,6 +79,12 @@ class _GameScreenState extends State<GameScreen>
 
   void _start(int level) {
     final seed = Random().nextInt(1 << 30);
+    if (_descent) {
+      _me = BoardView(Game.custom(makeFloor(_depth, _rnd),
+          seed: seed, undos: 1 + _perks[Perk.undo], perks: _perks));
+      _veil = _Veil.none;
+      return;
+    }
     if (_versus) {
       _level = 2 + Random().nextInt(levels.length - 2);
       _me = BoardView(Game(_level, seed: seed, undos: 0));
@@ -117,7 +134,7 @@ class _GameScreenState extends State<GameScreen>
     _foe?.advance(ms);
     _frame.value++;
     final k = [
-      _level, _g.pieces, _g.left, _g.signals, _g.holdUsed, _g.undos, //
+      _level, _depth, _g.pieces, _g.left, _g.signals, _g.holdUsed, _g.undos, //
       _g.canUndo, _g.ice, _veil,
     ].join(' ');
     if (k != _hudKey) setState(() => _hudKey = k);
@@ -161,7 +178,13 @@ class _GameScreenState extends State<GameScreen>
   void _finish() {
     if (_won) {
       Sfx.play('win');
-      if (!_versus) Store.reached(min(levels.length - 1, _level + 1));
+      if (_descent) {
+        _depth++;
+        Store.reachedDepth(_depth);
+        _offer = _depth % 3 == 0 ? _perks.offer(_rnd) : [];
+      } else if (!_versus) {
+        Store.reached(min(levels.length - 1, _level + 1));
+      }
     } else {
       Sfx.play('lose');
       HapticFeedback.heavyImpact();
@@ -236,7 +259,11 @@ class _GameScreenState extends State<GameScreen>
         children: [
           Expanded(
             child: Text(
-              _versus ? 'Sfida l’IA' : 'Livello ${_level + 1}',
+              _versus
+                  ? 'Sfida l’IA'
+                  : _descent
+                      ? 'Piano ${_depth + 1}'
+                      : 'Livello ${_level + 1}',
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
             ),
           ),
@@ -506,6 +533,10 @@ class _GameScreenState extends State<GameScreen>
           onTap: () => setState(() => Store.setMuted(!Sfx.muted)),
         ),
         _exit,
+        if (_descent && !_perks.isEmpty) ...[
+          const SizedBox(height: 18),
+          Text('Potenziamenti: ${_perks.summary}', style: bodyStyle),
+        ],
         const SizedBox(height: 18),
         Legend(specialInfo.keys),
       ];
@@ -514,6 +545,7 @@ class _GameScreenState extends State<GameScreen>
     final g = _g;
     final stats = '${g.pieces} pezzi, ${g.lines} righe, ${g.crates} casse, '
         '${(g.time / 1000).round()} secondi.';
+    if (_descent) return _descentCard(stats);
     if (_versus) {
       final f = _foe!.game;
       final why = _won
@@ -560,6 +592,79 @@ class _GameScreenState extends State<GameScreen>
       _exit,
     ];
   }
+
+  List<Widget> _descentCard(String stats) {
+    final g = _g;
+    if (_won) {
+      return [
+        Text('Piano $_depth superato', style: titleStyle),
+        const SizedBox(height: 10),
+        Text(stats, style: bodyStyle),
+        const SizedBox(height: 16),
+        if (_offer.isEmpty)
+          BigButton('Scendi al piano ${_depth + 1}', onTap: () => _again(0))
+        else ...[
+          const Text('Scegli un potenziamento',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          for (final p in _offer) _perkTile(p),
+        ],
+        _exit,
+      ];
+    }
+    final (title, text) = _why(g.cause);
+    return [
+      Text(title, style: titleStyle),
+      const SizedBox(height: 10),
+      Text('$text\n\nPiani superati: $_depth. Record: ${Store.bestDepth}.',
+          style: bodyStyle),
+      const SizedBox(height: 16),
+      if (g.cause != Cause.air && g.canUndo) ...[
+        BigButton('Annulla l’ultimo pezzo (${g.undos})',
+            color: Tint.brass, ink: Tint.onBrass, onTap: _undo),
+        const SizedBox(height: 10),
+      ],
+      BigButton('Nuova discesa', onTap: () {
+        _depth = 0;
+        _perks.counts.clear();
+        _again(0);
+      }),
+      _exit,
+    ];
+  }
+
+  Widget _perkTile(Perk p) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: Tint.brass,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              _perks.add(p);
+              _offer = [];
+              _again(0);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(
+                    text: _perks[p] > 0
+                        ? '${p.label} (ne hai ${_perks[p]})\n'
+                        : '${p.label}\n',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w900),
+                  ),
+                  TextSpan(text: p.text),
+                ]),
+                style: const TextStyle(
+                    color: Tint.onBrass, fontSize: 15, height: 1.35),
+              ),
+            ),
+          ),
+        ),
+      );
 
   static (String, String) _why(Cause c) => switch (c) {
         Cause.ice => (

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'levels.dart';
+import 'perks.dart';
 
 const int cols = 8;
 const int rows = 15;
@@ -132,8 +133,14 @@ enum Cause { none, ice, air, block }
 
 /// Le regole del gioco. Nessuna dipendenza da Flutter: si prova con `dart test`.
 class Game {
-  Game(this.levelIndex, {int? seed, this.undos = 3})
-      : _bagRnd = Random(seed),
+  Game(int levelIndex, {int? seed, int undos = 3})
+      : this.custom(levels[levelIndex],
+            levelIndex: levelIndex, seed: seed, undos: undos);
+
+  Game.custom(this.level,
+      {this.levelIndex = -1, int? seed, this.undos = 3, Perks? perks})
+      : perks = perks ?? Perks(),
+        _bagRnd = Random(seed),
         _coralRnd = Random(seed == null ? null : seed + 1) {
     final map = level.map;
     grid = [
@@ -142,7 +149,8 @@ class Game {
             ? List<int>.filled(cols, 0)
             : level.row(y - rows + map.length),
     ];
-    left = level.ice;
+    left = _iceEvery;
+    signals = 4 + this.perks[Perk.signal];
     var y = 0;
     while (y < rows - 1 && grid[y + 1][1] == 0) {
       y++;
@@ -152,6 +160,8 @@ class Game {
   }
 
   final int levelIndex;
+  final Level level;
+  final Perks perks;
   final Random _bagRnd;
   final Random _coralRnd;
 
@@ -189,9 +199,11 @@ class Game {
   _Saved? _current;
   _Saved? _previous;
 
-  Level get level => levels[levelIndex];
   bool get playing => status == Status.play;
   bool get canUndo => undos > 0 && _previous != null;
+  int get _iceEvery => level.ice + perks[Perk.slowIce];
+  int get _maxSignals => 6 + perks[Perk.signal];
+  bool get _bigCrates => perks[Perk.crates] > 0;
 
   // ---- pezzi ----
 
@@ -347,17 +359,24 @@ class Game {
   }
 
   /// Effetto della casella in cui entra. Restituisce anche il ghiaccio nuovo.
-  static (Diver, int) _touch(Diver d, List<List<int>> g, int iceRow) {
+  (Diver, int) _touch(Diver d, List<List<int>> g, int iceRow) {
     final t = g[d.y][d.x];
     if (t == Cell.empty) return (d, iceRow);
     g[d.y][d.x] = Cell.empty;
     if (t == Cell.bubble) return (d.copy(rise: 3, drift: true), iceRow);
+    if (t == Cell.glass && perks[Perk.chain] > 0) {
+      for (final dir in const [-1, 1]) {
+        for (var x = d.x + dir; x >= 0 && x < cols && g[d.y][x] == Cell.glass; x += dir) {
+          g[d.y][x] = Cell.empty;
+        }
+      }
+    }
     if (t == Cell.pick) {
-      for (var y = d.y + 1; y <= d.y + 2 && y < rows; y++) {
+      for (var y = d.y + 1; y <= d.y + (_bigCrates ? 4 : 2) && y < rows; y++) {
         g[y][d.x] = Cell.empty;
       }
     }
-    if (t == Cell.heat) return (d, max(0, iceRow - 2));
+    if (t == Cell.heat) return (d, max(0, iceRow - (_bigCrates ? 4 : 2)));
     return (d, iceRow);
   }
 
@@ -368,7 +387,7 @@ class Game {
     ice = iceRow;
     if (Cell.crate(t)) {
       crates++;
-      signals = min(6, signals + 1);
+      signals = min(_maxSignals, signals + 1);
     }
     switch (t) {
       case Cell.glass:
@@ -378,8 +397,8 @@ class Game {
       case Cell.pick:
         fx.add(Fx(FxKind.crate, text: 'Piccone!', y: d.y));
       case Cell.air:
-        air = min(100.0, air + 30);
-        fx.add(Fx(FxKind.crate, text: '+30 ossigeno', y: d.y));
+        air = min(100.0, air + (_bigCrates ? 60 : 30));
+        fx.add(Fx(FxKind.crate, text: _bigCrates ? '+60 ossigeno' : '+30 ossigeno', y: d.y));
       case Cell.heat:
         fx.add(Fx(FxKind.crate, text: 'Ghiaccio su!', y: d.y));
     }
@@ -468,10 +487,11 @@ class Game {
       }
       diver = diver.copy(y: diver.y + full.where((y) => y > diver.y).length);
       lines += n;
-      air = min(100.0, air + airForLines[n]);
+      final gain = airForLines[n] * (1 + .5 * perks[Perk.lungs]);
+      air = min(100.0, air + gain);
       fx.add(Fx(
         lost ? FxKind.lost : FxKind.line,
-        text: lost ? 'Cassa persa!' : '+${airForLines[n].round()} ossigeno',
+        text: lost ? 'Cassa persa!' : '+${gain.round()} ossigeno',
         rows: full,
         y: full.first,
         n: n,
@@ -479,11 +499,11 @@ class Game {
     }
     if (n > 1) {
       ice = max(0, ice - 1);
-      signals = min(6, signals + 1);
-      left = level.ice;
+      signals = min(_maxSignals, signals + 1);
+      left = _iceEvery;
       attack += n - 1;
     } else if (--left <= 0) {
-      left = level.ice;
+      left = _iceEvery;
       _lowerIce(1);
     }
     _check();
@@ -547,7 +567,7 @@ class Game {
   void tick(double ms) {
     if (!playing) return;
     time += ms;
-    air -= ms / 10 / level.air;
+    air -= ms / 10 / level.air * pow(.8, perks[Perk.tank]);
     if (air <= 0) {
       air = 0;
       _lose(Cause.air);

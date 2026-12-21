@@ -28,6 +28,11 @@ void main() {
         await t.pump(const Duration(milliseconds: 50));
       }
       expect(t.takeException(), isNull);
+
+      await t.pumpWidget(const MaterialApp(
+          home: GameScreen(key: Key('d'), descent: true)));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Piano 1'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
   }

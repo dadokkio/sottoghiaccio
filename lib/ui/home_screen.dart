@@ -70,6 +70,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                     const SizedBox(height: 26),
+                    const Text('Discesa',
+                        style: TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Piani sempre nuovi e sempre più profondi. Ogni tre piani scegli un potenziamento; se perdi ricominci da capo.'
+                      '${Store.bestDepth > 0 ? ' Record: ${Store.bestDepth} piani.' : ''}',
+                      style: bodyStyle,
+                    ),
+                    const SizedBox(height: 10),
+                    BigButton('Inizia la discesa',
+                        onTap: () => _open(const GameScreen(descent: true))),
+                    const SizedBox(height: 26),
                     const Text('Sfida l’IA',
                         style: TextStyle(
                             fontSize: 22, fontWeight: FontWeight.w900)),
