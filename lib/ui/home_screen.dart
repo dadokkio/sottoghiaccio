@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../audio.dart';
 import '../core/bot.dart';
 import '../core/levels.dart';
+import '../i18n.dart';
 import '../store.dart';
 import 'art.dart';
 import 'game_screen.dart';
-import 'legend.dart';
+import 'settings_screen.dart';
+import 'specials_screen.dart';
 import 'style.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -37,12 +38,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 130, child: CustomPaint(painter: _Hero())),
                     const Text('Sottoghiaccio', style: titleStyle),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Porta la palombara sul fondale prima che il ghiaccio la raggiunga.',
+                    Text(
+                      tr('Porta la palombara sul fondale prima che il ghiaccio la raggiunga.', 'Get the diver to the sea floor before the ice reaches her.'),
                       style: bodyStyle,
                     ),
                     const SizedBox(height: 18),
-                    BigButton('Livello ${Store.best + 1}',
+                    BigButton(tr('Livello ${Store.best + 1}', 'Level ${Store.best + 1}'),
                         onTap: () => _open(GameScreen(level: Store.best))),
                     const SizedBox(height: 14),
                     GridView.count(
@@ -70,25 +71,25 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                     const SizedBox(height: 26),
-                    const Text('Discesa',
+                    Text(tr('Discesa', 'Descent'),
                         style: TextStyle(
                             fontSize: 22, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 4),
                     Text(
-                      'Piani sempre nuovi e sempre più profondi. Ogni tre piani scegli un potenziamento; se perdi ricominci da capo.'
-                      '${Store.bestDepth > 0 ? ' Record: ${Store.bestDepth} piani.' : ''}',
+                      tr('Piani sempre nuovi e sempre più profondi. Ogni tre piani scegli un potenziamento; se perdi ricominci da capo.', 'New floors, ever deeper. Every three floors you pick an upgrade; lose and you start over.')
+                      '${Store.bestDepth > 0 ? tr(' Record: ${Store.bestDepth} piani.', ' Best: ${Store.bestDepth} floors.') : ''}',
                       style: bodyStyle,
                     ),
                     const SizedBox(height: 10),
-                    BigButton('Inizia la discesa',
+                    BigButton(tr('Inizia la discesa', 'Start the descent'),
                         onTap: () => _open(const GameScreen(descent: true))),
                     const SizedBox(height: 26),
-                    const Text('Sfida l’IA',
+                    Text(tr('Sfida l’IA', 'Versus AI'),
                         style: TextStyle(
                             fontSize: 22, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Stesso campo, stessi pezzi: vince chi tocca il fondale per primo. Due o più righe insieme abbassano il ghiaccio all’avversaria.',
+                    Text(
+                      tr('Stesso campo, stessi pezzi: vince chi tocca il fondale per primo. Due o più righe insieme mandano righe di roccia sul fondo dell’avversaria.', 'Same board, same pieces: first to touch the sea floor wins. Clearing two or more lines at once sends rock rows under your rival.'),
                       style: bodyStyle,
                     ),
                     const SizedBox(height: 10),
@@ -103,17 +104,26 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     const SizedBox(height: 16),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Suoni', style: bodyStyle),
-                      value: !Sfx.muted,
-                      onChanged: (v) => setState(() => Store.setMuted(!v)),
-                    ),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      shape: const Border(),
-                      title: const Text('Blocchi speciali', style: bodyStyle),
-                      children: [Legend(specialInfo.keys)],
+                    Row(
+                      children: [
+                        Expanded(
+                          child: BigButton(
+                            tr('Blocchi speciali', 'Special blocks'),
+                            color: Tint.panel,
+                            ink: Tint.text,
+                            onTap: () => _open(const SpecialsScreen()),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: BigButton(
+                            tr('Impostazioni', 'Settings'),
+                            color: Tint.panel,
+                            ink: Tint.text,
+                            onTap: () => _open(const SettingsScreen()),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

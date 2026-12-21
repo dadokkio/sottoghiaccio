@@ -1,15 +1,17 @@
 import 'dart:math';
 
+import '../i18n.dart';
 import 'game.dart';
 import 'levels.dart';
 
 enum Skill {
-  calm('Tranquilla', 4600, .25),
-  sharp('Sveglia', 3200, .10),
-  fierce('Spietata', 2100, 0);
+  calm('Tranquilla', 'Easy', 4600, .25),
+  sharp('Sveglia', 'Sharp', 3200, .10),
+  fierce('Spietata', 'Ruthless', 2100, 0);
 
-  const Skill(this.label, this.think, this.slip);
-  final String label;
+  const Skill(this._it, this._en, this.think, this.slip);
+  final String _it, _en;
+  String get label => tr(_it, _en);
 
   /// Millisecondi per posare un pezzo.
   final double think;

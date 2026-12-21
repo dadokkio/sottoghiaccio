@@ -62,11 +62,14 @@ void main() {
     expect(g.undo(), isFalse);
   });
 
-  test('l’attacco abbassa il ghiaccio', () {
-    final g = Game(2, seed: 3)..receiveIce(2);
-    expect(g.ice, 2);
+  test('l’attacco aggiunge righe sul fondo e spinge in su', () {
+    final g = Game(2, seed: 3);
+    final y = g.diver.y;
+    g.receiveRows(2);
+    expect(g.diver.y, y - 2);
+    expect(g.grid.last.where((t) => t == 0).length, 1);
     expect(g.playing, isTrue);
-    g.receiveIce(rows);
+    g.receiveRows(rows);
     expect(g.status, Status.lose);
   });
 

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../i18n.dart';
 import 'levels.dart';
 import 'perks.dart';
 
@@ -240,7 +241,7 @@ class Game {
     // Si perde solo se arriva a lei, come il soffitto dell'originale.
     while (!fits(piece)) {
       _lowerIce(1);
-      fx.add(Fx(FxKind.attack, text: 'Macerie frantumate!', y: ice + 2));
+      fx.add(Fx(FxKind.attack, text: tr('Macerie frantumate!', 'Rubble crushed!'), y: ice + 2));
       _check();
       if (!playing) return;
       piece = piece.moved(dy: 1);
@@ -398,14 +399,14 @@ class Game {
       case Cell.glass:
         fx.add(const Fx(FxKind.glass));
       case Cell.bubble:
-        fx.add(Fx(FxKind.bubble, text: 'Su!', y: d.y));
+        fx.add(Fx(FxKind.bubble, text: tr('Su!', 'Up!'), y: d.y));
       case Cell.pick:
-        fx.add(Fx(FxKind.crate, text: 'Piccone!', y: d.y));
+        fx.add(Fx(FxKind.crate, text: tr('Piccone!', 'Pickaxe!'), y: d.y));
       case Cell.air:
         air = min(100.0, air + (_bigCrates ? 60 : 30));
-        fx.add(Fx(FxKind.crate, text: _bigCrates ? '+60 ossigeno' : '+30 ossigeno', y: d.y));
+        fx.add(Fx(FxKind.crate, text: _bigCrates ? tr('+60 ossigeno', '+60 oxygen') : tr('+30 ossigeno', '+30 oxygen'), y: d.y));
       case Cell.heat:
-        fx.add(Fx(FxKind.crate, text: 'Ghiaccio su!', y: d.y));
+        fx.add(Fx(FxKind.crate, text: tr('Ghiaccio su!', 'Ice up!'), y: d.y));
     }
   }
 
@@ -496,7 +497,7 @@ class Game {
       air = min(100.0, air + gain);
       fx.add(Fx(
         lost ? FxKind.lost : FxKind.line,
-        text: lost ? 'Cassa persa!' : '+${gain.round()} ossigeno',
+        text: lost ? tr('Cassa persa!', 'Crate lost!') : tr('+${gain.round()} ossigeno', '+${gain.round()} oxygen'),
         rows: full,
         y: full.first,
         n: n,
@@ -506,7 +507,7 @@ class Game {
       ice = max(0, ice - 1);
       signals = min(_maxSignals, signals + 1);
       left = _iceEvery;
-      attack += n - 1;
+      attack += const [0, 0, 1, 2, 4][n];
     } else if (--left <= 0) {
       left = _iceEvery;
       _lowerIce(1);
@@ -525,19 +526,25 @@ class Game {
     fx.add(const Fx(FxKind.ice));
   }
 
-  /// Attacco ricevuto nel versus.
-  void receiveIce(int by) {
-    if (!playing || by <= 0) return;
-    _lowerIce(by);
-    fx.add(Fx(FxKind.attack, text: 'Ghiaccio nemico!', y: ice + 3));
+  /// Attacco ricevuto nel versus: righe di roccia dal fondo, con un buco
+  /// nella stessa colonna. Spingono in su tutto, palombara compresa.
+  void receiveRows(int n) {
+    if (!playing || n <= 0) return;
+    final gap = _coralRnd.nextInt(cols);
+    for (var i = 0; i < n; i++) {
+      grid.removeAt(0);
+      grid.add([for (var x = 0; x < cols; x++) x == gap ? 0 : Cell.rock]);
+    }
+    // Quello che sale dentro il ghiaccio viene frantumato.
+    for (var y = 0; y < ice; y++) {
+      grid[y].fillRange(0, cols, 0);
+    }
+    diver = diver.copy(y: diver.y - n);
+    fx.add(Fx(FxKind.attack,
+        text: n == 1 ? tr('Riga nemica!', 'Enemy row!') : tr('$n righe nemiche!', '$n enemy rows!'), y: rows - 3));
     _check();
     if (!playing) return;
-    // Il pezzo che cade non deve restare murato dentro il ghiaccio.
-    final top = piece.cells.map((c) => c.$2).reduce(min);
-    if (top < ice) {
-      final p = piece.moved(dy: ice - top);
-      if (fits(p)) piece = p;
-    }
+    if (!fits(piece)) piece = piece.moved(dy: -n);
   }
 
   /// Poco ossigeno e nessuna cassa d'aria sul campo: ne arriva una.
@@ -549,7 +556,7 @@ class Game {
     queue[0] =
         PieceKind(s, Cell.air, _coralRnd.nextInt(shapes[s].cells.length));
     _lastSos = pieces;
-    fx.add(const Fx(FxKind.sos, text: 'Aria in arrivo!', y: 7));
+    fx.add(Fx(FxKind.sos, text: tr('Aria in arrivo!', 'Air incoming!'), y: 7));
   }
 
   void _lose(Cause c) {

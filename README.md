@@ -20,6 +20,7 @@ La cartella `android/` non è nel repo: la genera lo script con la versione di F
 
 - `lib/core/`: regole, livelli e IA, senza dipendenze da Flutter
 - `lib/ui/`: schermate e disegni
+- `lib/i18n.dart`: italiano e inglese, con `tr('italiano', 'english')` accanto a ogni scritta
 - `assets/sounds/`: suoni generati, nessun file di terzi
 - `docs/prototipo.html`: il prototipo web da cui è partito
 
@@ -28,6 +29,7 @@ I livelli stanno in `lib/core/levels.dart`: `#` roccia, `v` vetro, `a` cassa d'a
 ## Da fare
 
 - [x] Discesa roguelike: piani generati e un potenziamento a scelta tra tre ogni tre piani
+- [x] Impostazioni (lingua, suoni, vibrazione, anteprima passi, comandi per mancini) e pagina dei blocchi speciali
 - [ ] Versus tra due telefoni
 - [x] Icona dell’app (`tool/icon`, copiata da `tool/android.sh`)
 - [ ] Prima del Play Store: pezzi diversi dai sette classici, chiave di firma propria

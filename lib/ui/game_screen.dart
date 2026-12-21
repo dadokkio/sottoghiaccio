@@ -11,6 +11,7 @@ import '../core/floors.dart';
 import '../core/perks.dart';
 import '../core/game.dart';
 import '../core/levels.dart';
+import '../i18n.dart';
 import '../store.dart';
 import 'art.dart';
 import 'board_painter.dart';
@@ -116,8 +117,8 @@ class _GameScreenState extends State<GameScreen>
         final out = _g.attack, incoming = foe.game.attack;
         _g.attack = 0;
         foe.game.attack = 0;
-        foe.game.receiveIce(out);
-        _g.receiveIce(incoming);
+        foe.game.receiveRows(out);
+        _g.receiveRows(incoming);
         foe.game.fx.clear();
       }
       _drain();
@@ -146,10 +147,10 @@ class _GameScreenState extends State<GameScreen>
       switch (f.kind) {
         case FxKind.lock:
           Sfx.play('lock');
-          HapticFeedback.lightImpact();
+          _buzz(HapticFeedback.lightImpact);
         case FxKind.line:
           Sfx.play(f.n > 1 ? 'lines' : 'line');
-          HapticFeedback.mediumImpact();
+          _buzz(HapticFeedback.mediumImpact);
         case FxKind.lost:
           Sfx.play('lost');
         case FxKind.glass:
@@ -158,13 +159,13 @@ class _GameScreenState extends State<GameScreen>
           Sfx.play('bubble');
         case FxKind.crate:
           Sfx.play('crate');
-          HapticFeedback.mediumImpact();
+          _buzz(HapticFeedback.mediumImpact);
         case FxKind.ice:
           Sfx.play('ice');
         case FxKind.sos:
           Sfx.play('sos');
         case FxKind.attack:
-          HapticFeedback.heavyImpact();
+          _buzz(HapticFeedback.heavyImpact);
       }
     }
     _g.fx.clear();
@@ -187,9 +188,13 @@ class _GameScreenState extends State<GameScreen>
       }
     } else {
       Sfx.play('lose');
-      HapticFeedback.heavyImpact();
+      _buzz(HapticFeedback.heavyImpact);
     }
     setState(() => _veil = _Veil.end);
+  }
+
+  void _buzz(Future<void> Function() f) {
+    if (Store.haptics) f();
   }
 
   void _pause() {
@@ -260,17 +265,17 @@ class _GameScreenState extends State<GameScreen>
           Expanded(
             child: Text(
               _versus
-                  ? 'Sfida l’IA'
+                  ? tr('Sfida l’IA', 'Versus AI')
                   : _descent
-                      ? 'Piano ${_depth + 1}'
-                      : 'Livello ${_level + 1}',
+                      ? tr('Piano ${_depth + 1}', 'Floor ${_depth + 1}')
+                      : tr('Livello ${_level + 1}', 'Level ${_level + 1}'),
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
             ),
           ),
           if (!_versus)
-            _chip('Annulla ${_g.undos}', _g.canUndo ? _undo : null),
+            _chip(tr('Annulla ${_g.undos}', 'Undo ${_g.undos}'), _g.canUndo ? _undo : null),
           const SizedBox(width: 8),
-          _chip('Pausa', _pause),
+          _chip(tr('Pausa', 'Pause'), _pause),
         ],
       );
 
@@ -290,7 +295,7 @@ class _GameScreenState extends State<GameScreen>
         valueListenable: _frame,
         builder: (_, __, ___) => Row(
           children: [
-            const Text('Ossigeno'),
+            Text(tr('Ossigeno', 'Oxygen')),
             const SizedBox(width: 10),
             Expanded(
               child: ClipRRect(
@@ -353,7 +358,7 @@ class _GameScreenState extends State<GameScreen>
           ),
           const SizedBox(height: 8),
         ],
-        const Text('Prossimi'),
+        Text(tr('Prossimi', 'Next')),
         for (final k in _g.queue.take(foe == null ? 2 : 1))
           CustomPaint(size: const Size(92, 42), painter: PiecePainter(k)),
         const SizedBox(height: 6),
@@ -362,7 +367,7 @@ class _GameScreenState extends State<GameScreen>
           color: Tint.panel,
           child: Column(
             children: [
-              const Text('Riserva'),
+              Text(tr('Riserva', 'Hold')),
               CustomPaint(
                   size: const Size(92, 38), painter: PiecePainter(_g.held)),
             ],
@@ -376,24 +381,24 @@ class _GameScreenState extends State<GameScreen>
             textAlign: TextAlign.center,
             child: Column(
               children: [
-                const Text('Ghiaccio tra'),
+                Text(tr('Ghiaccio tra', 'Ice in')),
                 Text('${_g.left}',
                     style: const TextStyle(
                         fontSize: 26,
                         height: 1.1,
                         fontWeight: FontWeight.w900)),
-                Text(_g.left == 1 ? 'pezzo' : 'pezzi'),
+                Text(_g.left == 1 ? tr('pezzo', 'piece') : tr('pezzi', 'pieces')),
               ],
             ),
           ),
         ),
         const SizedBox(height: 8),
-        Text('Segnali: ${_g.signals}',
+        Text(tr('Segnali: ${_g.signals}', 'Signals: ${_g.signals}'),
             style: const TextStyle(color: Tint.brass)),
         const SizedBox(height: 4),
         for (final (label, action) in [
-          ('Fermati', _g.signalStop),
-          ('Vieni qui', () => _g.signalCall()),
+          (tr('Fermati', 'Stop'), _g.signalStop),
+          (tr('Vieni qui', 'Come here'), () => _g.signalCall()),
         ])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -434,13 +439,13 @@ class _GameScreenState extends State<GameScreen>
         ),
       );
 
-  Widget _pad() => Row(
-        children: [
+  Widget _pad() {
+    final keys = <Widget>[
           Expanded(
             flex: 10,
             child: _PadButton(
                 icon: Icons.chevron_left,
-                name: 'Sinistra',
+                name: tr('Sinistra', 'Left'),
                 onPress: _left,
                 repeat: true),
           ),
@@ -449,7 +454,7 @@ class _GameScreenState extends State<GameScreen>
             flex: 10,
             child: _PadButton(
                 icon: Icons.chevron_right,
-                name: 'Destra',
+                name: tr('Destra', 'Right'),
                 onPress: _right,
                 repeat: true),
           ),
@@ -457,7 +462,7 @@ class _GameScreenState extends State<GameScreen>
           Expanded(
             flex: 14,
             child: _PadButton(
-                icon: Icons.rotate_right, label: 'Ruota', onPress: _rotate),
+                icon: Icons.rotate_right, label: tr('Ruota', 'Rotate'), onPress: _rotate),
           ),
           // Staccato, per non premerlo al posto di Ruota.
           const SizedBox(width: 24),
@@ -465,14 +470,15 @@ class _GameScreenState extends State<GameScreen>
             flex: 10,
             child: _PadButton(
               icon: Icons.vertical_align_bottom,
-              label: 'Cala',
+              label: tr('Cala', 'Drop'),
               onPress: _drop,
               color: Tint.coral,
               ink: Tint.onCoral,
             ),
           ),
-        ],
-      );
+    ];
+    return Row(children: Store.leftHanded ? keys.reversed.toList() : keys);
+  }
 
   // ---- schermate sopra il gioco ----
 
@@ -499,35 +505,35 @@ class _GameScreenState extends State<GameScreen>
 
   Widget get _exit => Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: BigButton('Torna al menu',
+        child: BigButton(tr('Torna al menu', 'Back to menu'),
             color: Tint.panel,
             ink: Tint.text,
             onTap: () => Navigator.of(context).pop()),
       );
 
   List<Widget> _introCard() => [
-        Text('Livello ${_level + 1}', style: titleStyle),
+        Text(tr('Livello ${_level + 1}', 'Level ${_level + 1}'), style: titleStyle),
         const SizedBox(height: 12),
         if (_level == 0) ...[
-          const Text(
-            'La palombara cammina da sola: i pallini gialli mostrano i suoi prossimi passi. Aprile la strada con le righe, oppure guidala su vetri e casse.\n\n'
-            'Sul campo: trascina per spostare, tocca per ruotare, scorri veloce in basso per far cadere.',
+          Text(
+            tr('La palombara cammina da sola: i pallini gialli mostrano i suoi prossimi passi. Aprile la strada con le righe, oppure guidala su vetri e casse.\n\n', 'The diver walks on her own: the yellow dots show her next steps. Clear lines to open her way, or guide her onto glass and crates.\n\n')
+            tr('Sul campo: trascina per spostare, tocca per ruotare, scorri veloce in basso per far cadere.', 'On the board: drag to move, tap to rotate, swipe down fast to drop.'),
             style: bodyStyle,
           ),
           const SizedBox(height: 12),
         ],
         Legend([levels[_level].intro!]),
         const SizedBox(height: 12),
-        BigButton('Immergiti', onTap: _resume),
+        BigButton(tr('Immergiti', 'Dive in'), onTap: _resume),
       ];
 
   List<Widget> _pauseCard() => [
-        const Text('Pausa', style: titleStyle),
+        Text(tr('Pausa', 'Pause'), style: titleStyle),
         const SizedBox(height: 14),
-        BigButton('Riprendi', onTap: _resume),
+        BigButton(tr('Riprendi', 'Resume'), onTap: _resume),
         const SizedBox(height: 10),
         BigButton(
-          Sfx.muted ? 'Suoni: no' : 'Suoni: sì',
+          Sfx.muted ? tr('Suoni: no', 'Sound: off') : tr('Suoni: sì', 'Sound: on'),
           color: Tint.panel,
           ink: Tint.text,
           onTap: () => setState(() => Store.setMuted(!Sfx.muted)),
@@ -535,7 +541,7 @@ class _GameScreenState extends State<GameScreen>
         _exit,
         if (_descent && !_perks.isEmpty) ...[
           const SizedBox(height: 18),
-          Text('Potenziamenti: ${_perks.summary}', style: bodyStyle),
+          Text(tr('Potenziamenti: ${_perks.summary}', 'Upgrades: ${_perks.summary}'), style: bodyStyle),
         ],
         const SizedBox(height: 18),
         Legend(specialInfo.keys),
@@ -543,36 +549,39 @@ class _GameScreenState extends State<GameScreen>
 
   List<Widget> _endCard() {
     final g = _g;
-    final stats = '${g.pieces} pezzi, ${g.lines} righe, ${g.crates} casse, '
-        '${(g.time / 1000).round()} secondi.';
+    final stats = tr(
+        '${g.pieces} pezzi, ${g.lines} righe, ${g.crates} casse, '
+            '${(g.time / 1000).round()} secondi.',
+        '${g.pieces} pieces, ${g.lines} lines, ${g.crates} crates, '
+            '${(g.time / 1000).round()} seconds.');
     if (_descent) return _descentCard(stats);
     if (_versus) {
       final f = _foe!.game;
       final why = _won
           ? (g.status == Status.win
-              ? 'Sei arrivato sul fondale per primo.'
-              : 'La tua avversaria non ce l’ha fatta.')
+              ? tr('Sei arrivato sul fondale per primo.', 'You reached the sea floor first.')
+              : tr('La tua avversaria non ce l’ha fatta.', 'Your rival didn’t make it.'))
           : (f.status == Status.win
-              ? 'L’altra palombara è arrivata prima.'
+              ? tr('L’altra palombara è arrivata prima.', 'The other diver got there first.')
               : _why(g.cause).$2);
       return [
-        Text(_won ? 'Hai vinto' : 'Hai perso', style: titleStyle),
+        Text(_won ? tr('Hai vinto', 'You win') : tr('Hai perso', 'You lose'), style: titleStyle),
         const SizedBox(height: 10),
         Text('$why\n$stats', style: bodyStyle),
         const SizedBox(height: 16),
-        BigButton('Rivincita', onTap: () => _again(0)),
+        BigButton(tr('Rivincita', 'Rematch'), onTap: () => _again(0)),
         _exit,
       ];
     }
     if (_won) {
       final last = _level == levels.length - 1;
       return [
-        Text(last ? 'Abissi conquistati' : 'Fondale raggiunto',
+        Text(last ? tr('Abissi conquistati', 'The deep is yours') : tr('Fondale raggiunto', 'Sea floor reached'),
             style: titleStyle),
         const SizedBox(height: 10),
         Text(stats, style: bodyStyle),
         const SizedBox(height: 16),
-        BigButton(last ? 'Rigioca il 10' : 'Livello ${_level + 2}',
+        BigButton(last ? tr('Rigioca il 10', 'Replay level 10') : tr('Livello ${_level + 2}', 'Level ${_level + 2}'),
             onTap: () => _again(last ? _level : _level + 1)),
         _exit,
       ];
@@ -584,11 +593,11 @@ class _GameScreenState extends State<GameScreen>
       Text(text, style: bodyStyle),
       const SizedBox(height: 16),
       if (g.cause != Cause.air && g.canUndo) ...[
-        BigButton('Annulla l’ultimo pezzo (${g.undos})',
+        BigButton(tr('Annulla l’ultimo pezzo (${g.undos})', 'Undo last piece (${g.undos})'),
             color: Tint.brass, ink: Tint.onBrass, onTap: _undo),
         const SizedBox(height: 10),
       ],
-      BigButton('Riprova', onTap: () => _again(_level)),
+      BigButton(tr('Riprova', 'Try again'), onTap: () => _again(_level)),
       _exit,
     ];
   }
@@ -597,14 +606,14 @@ class _GameScreenState extends State<GameScreen>
     final g = _g;
     if (_won) {
       return [
-        Text('Piano $_depth superato', style: titleStyle),
+        Text(tr('Piano $_depth superato', 'Floor $_depth cleared'), style: titleStyle),
         const SizedBox(height: 10),
         Text(stats, style: bodyStyle),
         const SizedBox(height: 16),
         if (_offer.isEmpty)
-          BigButton('Scendi al piano ${_depth + 1}', onTap: () => _again(0))
+          BigButton(tr('Scendi al piano ${_depth + 1}', 'Go down to floor ${_depth + 1}'), onTap: () => _again(0))
         else ...[
-          const Text('Scegli un potenziamento',
+          Text(tr('Scegli un potenziamento', 'Pick an upgrade'),
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           for (final p in _offer) _perkTile(p),
@@ -616,15 +625,15 @@ class _GameScreenState extends State<GameScreen>
     return [
       Text(title, style: titleStyle),
       const SizedBox(height: 10),
-      Text('$text\n\nPiani superati: $_depth. Record: ${Store.bestDepth}.',
+      Text(tr('$text\n\nPiani superati: $_depth. Record: ${Store.bestDepth}.', '$text\n\nFloors cleared: $_depth. Best: ${Store.bestDepth}.'),
           style: bodyStyle),
       const SizedBox(height: 16),
       if (g.cause != Cause.air && g.canUndo) ...[
-        BigButton('Annulla l’ultimo pezzo (${g.undos})',
+        BigButton(tr('Annulla l’ultimo pezzo (${g.undos})', 'Undo last piece (${g.undos})'),
             color: Tint.brass, ink: Tint.onBrass, onTap: _undo),
         const SizedBox(height: 10),
       ],
-      BigButton('Nuova discesa', onTap: () {
+      BigButton(tr('Nuova discesa', 'New descent'), onTap: () {
         _depth = 0;
         _perks.counts.clear();
         _again(0);
@@ -651,7 +660,7 @@ class _GameScreenState extends State<GameScreen>
                 TextSpan(children: [
                   TextSpan(
                     text: _perks[p] > 0
-                        ? '${p.label} (ne hai ${_perks[p]})\n'
+                        ? tr('${p.label} (ne hai ${_perks[p]})\n', '${p.label} (you have ${_perks[p]})\n')
                         : '${p.label}\n',
                     style: const TextStyle(
                         fontSize: 17, fontWeight: FontWeight.w900),
@@ -668,16 +677,16 @@ class _GameScreenState extends State<GameScreen>
 
   static (String, String) _why(Cause c) => switch (c) {
         Cause.ice => (
-            'Presa dal ghiaccio',
-            'Il ghiaccio l’ha raggiunta. Due righe in un colpo solo lo fanno risalire.'
+            tr('Presa dal ghiaccio', 'Caught by the ice'),
+            tr('Il ghiaccio l’ha raggiunta. Due righe in un colpo solo lo fanno risalire.', 'The ice reached her. Clearing two lines at once pushes it back up.')
           ),
         Cause.air => (
-            'Ossigeno finito',
-            'Una cassa d’aria vale quanto quattro righe insieme.'
+            tr('Ossigeno finito', 'Out of oxygen'),
+            tr('Una cassa d’aria vale quanto quattro righe insieme.', 'One air crate is worth as much as four lines at once.')
           ),
         _ => (
-            'Pozzo ostruito',
-            'Le macerie sono arrivate fino al ghiaccio e non c’era posto per un altro pezzo.'
+            tr('Pozzo ostruito', 'Shaft blocked'),
+            tr('Le macerie sono arrivate fino al ghiaccio e non c’era posto per un altro pezzo.', 'The rubble reached the ice and there was no room for another piece.')
           ),
       };
 }

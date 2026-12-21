@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core/game.dart';
+import '../store.dart';
 import 'art.dart';
 import 'style.dart';
 
@@ -142,7 +143,7 @@ class BoardPainter extends CustomPainter {
 
   void _walker(Canvas canvas, Game g, double s, double t, double h) {
     final d = g.diver;
-    if (!small) {
+    if (!small && Store.showPath) {
       final steps = g.path();
       for (var i = 0; i < steps.length; i++) {
         final o = Offset((steps[i].x + .5) * s, (steps[i].y + .62) * s);
