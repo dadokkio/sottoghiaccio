@@ -29,7 +29,7 @@ bool _beatable(Level l, int seed) {
 }
 
 Level _draft(int depth, Random rnd) {
-  final height = 3 + min(4, depth ~/ 2);
+  final int height = 3 + min<int>(4, depth ~/ 2);
   final map = <List<String>>[];
   for (var r = 0; r < height; r++) {
     final row = List<String>.filled(cols, '#');
@@ -68,7 +68,7 @@ Level _draft(int depth, Random rnd) {
     }
   }
   return Level(
-    ice: max(3, 6 - depth ~/ 3),
+    ice: max<int>(3, 6 - depth ~/ 3),
     air: max(50.0, 78 - depth * 2.0),
     gravity: max(420.0, 1000 - depth * 45.0),
     falling: [
