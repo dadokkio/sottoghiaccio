@@ -1,0 +1,646 @@
+import 'dart:math';
+
+import 'levels.dart';
+
+const int cols = 8;
+const int rows = 15;
+
+/// Ossigeno ridato da 0..4 righe completate insieme.
+const List<double> airForLines = [0, 5, 12, 22, 30];
+
+class Shape {
+  const Shape(this.size, this.cells);
+  final int size;
+  final List<(int, int)> cells;
+}
+
+const List<Shape> shapes = [
+  Shape(3, [(0, 1), (1, 1), (2, 1)]),
+  Shape(2, [(0, 0), (0, 1), (1, 1)]),
+  Shape(4, [(0, 1), (1, 1), (2, 1), (3, 1)]),
+  Shape(2, [(0, 0), (1, 0), (0, 1), (1, 1)]),
+  Shape(3, [(1, 0), (0, 1), (1, 1), (2, 1)]),
+  Shape(3, [(1, 0), (2, 0), (0, 1), (1, 1)]),
+  Shape(3, [(0, 0), (1, 0), (1, 1), (2, 1)]),
+  Shape(3, [(2, 0), (0, 1), (1, 1), (2, 1)]),
+  Shape(3, [(0, 0), (0, 1), (1, 1), (2, 1)]),
+];
+
+/// Quello che si sa di un pezzo prima che cada: forma ed eventuale speciale.
+class PieceKind {
+  const PieceKind(this.shape, [this.special = 0, this.specialIndex = 0]);
+  final int shape;
+  final int special;
+  final int specialIndex;
+
+  int specialAt(int i) => special != 0 && i == specialIndex ? special : 0;
+}
+
+class Piece {
+  const Piece(this.kind, this.turns, this.x, this.y);
+  final PieceKind kind;
+  final int turns;
+  final int x;
+  final int y;
+
+  Piece moved({int dx = 0, int dy = 0, int turn = 0}) =>
+      Piece(kind, (turns + turn) % 4, x + dx, y + dy);
+
+  List<(int, int)> get cells {
+    final s = shapes[kind.shape];
+    return [
+      for (final (cx, cy) in s.cells) _turned(cx, cy, s.size),
+    ];
+  }
+
+  (int, int) _turned(int cx, int cy, int n) {
+    var a = cx, b = cy;
+    for (var i = 0; i < turns; i++) {
+      final t = a;
+      a = n - 1 - b;
+      b = t;
+    }
+    return (a + x, b + y);
+  }
+}
+
+enum Move { none, walk, climb, fall, rise, crack }
+
+class Diver {
+  const Diver({
+    required this.x,
+    required this.y,
+    this.dir = 1,
+    this.target = -1,
+    this.wait = 0,
+    this.stop = 0,
+    this.rise = 0,
+    this.drift = false,
+    this.move = Move.none,
+  });
+
+  final int x;
+  final int y;
+  final int dir;
+
+  /// Colonna verso cui è stata chiamata, -1 se nessuna.
+  final int target;
+  final double wait;
+  final double stop;
+  final int rise;
+  final bool drift;
+  final Move move;
+
+  Diver copy({
+    int? x,
+    int? y,
+    int? dir,
+    int? target,
+    double? wait,
+    double? stop,
+    int? rise,
+    bool? drift,
+    Move? move,
+  }) =>
+      Diver(
+        x: x ?? this.x,
+        y: y ?? this.y,
+        dir: dir ?? this.dir,
+        target: target ?? this.target,
+        wait: wait ?? this.wait,
+        stop: stop ?? this.stop,
+        rise: rise ?? this.rise,
+        drift: drift ?? this.drift,
+        move: move ?? this.move,
+      );
+}
+
+enum FxKind { lock, line, lost, glass, bubble, crate, ice, sos, attack }
+
+class Fx {
+  const Fx(this.kind, {this.text = '', this.rows = const [], this.y = 0, this.n = 0});
+  final FxKind kind;
+  final String text;
+  final List<int> rows;
+  final int y;
+  final int n;
+}
+
+enum Status { play, win, lose }
+
+enum Cause { none, ice, air, block }
+
+/// Le regole del gioco. Nessuna dipendenza da Flutter: si prova con `dart test`.
+class Game {
+  Game(this.levelIndex, {int? seed, this.undos = 3})
+      : _bagRnd = Random(seed),
+        _coralRnd = Random(seed == null ? null : seed + 1) {
+    final map = level.map;
+    grid = [
+      for (var y = 0; y < rows; y++)
+        y < rows - map.length
+            ? List<int>.filled(cols, 0)
+            : level.row(y - rows + map.length),
+    ];
+    left = level.ice;
+    var y = 0;
+    while (y < rows - 1 && grid[y + 1][1] == 0) {
+      y++;
+    }
+    diver = Diver(x: 1, y: y);
+    _spawn(_pull());
+  }
+
+  final int levelIndex;
+  final Random _bagRnd;
+  final Random _coralRnd;
+
+  late List<List<int>> grid;
+  late Piece piece;
+  late Diver diver;
+
+  int ice = 0;
+  late int left;
+  double air = 100;
+  int signals = 4;
+  int undos;
+  List<PieceKind> queue = [];
+  PieceKind? held;
+  bool holdUsed = false;
+
+  Status status = Status.play;
+  Cause cause = Cause.none;
+  int pieces = 0;
+  int lines = 0;
+  int crates = 0;
+  double time = 0;
+
+  /// Istante in cui è comparso il pezzo attuale.
+  double spawnedAt = 0;
+
+  /// Righe di ghiaccio da mandare all'avversario nel versus.
+  int attack = 0;
+  final List<Fx> fx = [];
+
+  double _walk = 0;
+  double _fall = 0;
+  double _rest = 0;
+  int _lastSos = -9;
+  _Saved? _current;
+  _Saved? _previous;
+
+  Level get level => levels[levelIndex];
+  bool get playing => status == Status.play;
+  bool get canUndo => undos > 0 && _previous != null;
+
+  // ---- pezzi ----
+
+  void _fill() {
+    while (queue.length < 4) {
+      final bag = [for (var i = 0; i < shapes.length; i++) i]..shuffle(_bagRnd);
+      for (final s in bag) {
+        queue.add(_bagRnd.nextDouble() < .3
+            ? PieceKind(
+                s,
+                level.falling[_bagRnd.nextInt(level.falling.length)],
+                _bagRnd.nextInt(shapes[s].cells.length),
+              )
+            : PieceKind(s));
+      }
+    }
+  }
+
+  PieceKind _pull() {
+    _fill();
+    final k = queue.removeAt(0);
+    _fill();
+    return k;
+  }
+
+  void _spawn(PieceKind k) {
+    final flat = Piece(k, 0, (cols - shapes[k.shape].size) ~/ 2, 0);
+    final top = flat.cells.map((c) => c.$2).reduce(min);
+    piece = flat.moved(dy: ice - top);
+    _fall = 0;
+    _rest = 0;
+    spawnedAt = time;
+    if (!fits(piece)) {
+      _lose(Cause.block);
+      return;
+    }
+    _current = _Saved(this);
+  }
+
+  bool fits(Piece p) => p.cells.every((c) {
+        final (x, y) = c;
+        return x >= 0 &&
+            x < cols &&
+            y < rows &&
+            (y < 0 || grid[y][x] == 0);
+      });
+
+  bool _try(Piece p) {
+    if (!playing || !fits(p)) return false;
+    piece = p;
+    _rest = 0;
+    return true;
+  }
+
+  bool shift(int dx) => _try(piece.moved(dx: dx));
+
+  bool rotate() {
+    for (final (dx, dy) in const [(0, 0), (1, 0), (-1, 0), (0, -1), (2, 0), (-2, 0)]) {
+      if (_try(piece.moved(dx: dx, dy: dy, turn: 1))) return true;
+    }
+    return false;
+  }
+
+  bool softDrop() {
+    final p = piece.moved(dy: 1);
+    if (!playing || !fits(p)) return false;
+    piece = p;
+    _fall = 0;
+    return true;
+  }
+
+  Piece landing([Piece? from]) {
+    var p = from ?? piece;
+    while (fits(p.moved(dy: 1))) {
+      p = p.moved(dy: 1);
+    }
+    return p;
+  }
+
+  void drop() {
+    if (!playing) return;
+    piece = landing();
+    _lock();
+  }
+
+  bool hold() {
+    if (!playing || holdUsed) return false;
+    final old = held;
+    held = piece.kind;
+    _spawn(old ?? _pull());
+    holdUsed = true;
+    return true;
+  }
+
+  // ---- segnali ----
+
+  bool signalStop() {
+    if (!playing || signals < 1) return false;
+    signals--;
+    diver = diver.copy(stop: 5000, target: -1, wait: 0);
+    return true;
+  }
+
+  bool signalCall([int? column]) {
+    if (!playing || signals < 1) return false;
+    signals--;
+    final xs = piece.cells.map((c) => c.$1);
+    final c = column ?? ((xs.reduce(min) + xs.reduce(max)) / 2).round();
+    diver = diver.copy(target: c, wait: 7000, stop: 0);
+    return true;
+  }
+
+  // ---- palombara ----
+
+  /// Un passo. La stessa funzione muove lei e calcola l'anteprima.
+  Diver step(Diver start, List<List<int>> g, int iceRow) {
+    bool blocked(int x, int y) =>
+        x < 0 || x >= cols || y >= rows || y < iceRow || Cell.solid(g[y][x]);
+    var d = start;
+    final x = d.x, y = d.y;
+    if (d.rise > 0 && !blocked(x, y - 1)) {
+      return d.copy(y: y - 1, rise: d.rise - 1, move: Move.rise);
+    }
+    if (d.drift) {
+      d = d.copy(rise: 0, drift: false);
+      for (final dir in [d.dir, -d.dir]) {
+        if (!blocked(x + dir, y)) {
+          return d.copy(x: x + dir, dir: dir, move: Move.walk);
+        }
+      }
+    }
+    if (y + 1 < rows && g[y + 1][x] == Cell.glass) {
+      return d.copy(y: y + 1, move: Move.crack);
+    }
+    if (!blocked(x, y + 1)) return d.copy(y: y + 1, move: Move.fall);
+    if (d.stop > 0 || d.target == x) return d.copy(move: Move.none);
+
+    Diver? go(int dir) {
+      if (!blocked(x + dir, y)) {
+        return d.copy(x: x + dir, dir: dir, move: Move.walk);
+      }
+      if (!blocked(x, y - 1) && !blocked(x + dir, y - 1)) {
+        return d.copy(x: x + dir, y: y - 1, dir: dir, move: Move.climb);
+      }
+      return null;
+    }
+
+    if (d.target >= 0) {
+      final dir = (d.target - x).sign;
+      return go(dir) ?? d.copy(dir: dir, move: Move.none);
+    }
+    return go(d.dir) ?? go(-d.dir) ?? d.copy(move: Move.none);
+  }
+
+  /// Effetto della casella in cui entra. Restituisce anche il ghiaccio nuovo.
+  static (Diver, int) _touch(Diver d, List<List<int>> g, int iceRow) {
+    final t = g[d.y][d.x];
+    if (t == Cell.empty) return (d, iceRow);
+    g[d.y][d.x] = Cell.empty;
+    if (t == Cell.bubble) return (d.copy(rise: 3, drift: true), iceRow);
+    if (t == Cell.pick) {
+      for (var y = d.y + 1; y <= d.y + 2 && y < rows; y++) {
+        g[y][d.x] = Cell.empty;
+      }
+    }
+    if (t == Cell.heat) return (d, max(0, iceRow - 2));
+    return (d, iceRow);
+  }
+
+  void _enter(Diver d) {
+    final t = grid[d.y][d.x];
+    final (next, iceRow) = _touch(d, grid, ice);
+    diver = next;
+    ice = iceRow;
+    if (Cell.crate(t)) {
+      crates++;
+      signals = min(6, signals + 1);
+    }
+    switch (t) {
+      case Cell.glass:
+        fx.add(const Fx(FxKind.glass));
+      case Cell.bubble:
+        fx.add(Fx(FxKind.bubble, text: 'Su!', y: d.y));
+      case Cell.pick:
+        fx.add(Fx(FxKind.crate, text: 'Piccone!', y: d.y));
+      case Cell.air:
+        air = min(100.0, air + 30);
+        fx.add(Fx(FxKind.crate, text: '+30 ossigeno', y: d.y));
+      case Cell.heat:
+        fx.add(Fx(FxKind.crate, text: 'Ghiaccio su!', y: d.y));
+    }
+  }
+
+  /// I prossimi passi, per i pallini gialli.
+  List<Diver> path([int n = 6]) {
+    final g = [for (final r in grid) List<int>.of(r)];
+    final out = <Diver>[];
+    var d = diver;
+    var iceRow = ice;
+    for (var i = 0; i < n; i++) {
+      d = step(d, g, iceRow);
+      if (d.move == Move.none) break;
+      (d, iceRow) = _touch(d, g, iceRow);
+      out.add(d);
+      if (d.y == rows - 1) break;
+    }
+    return out;
+  }
+
+  // ---- posa ----
+
+  void _growCoral() {
+    final free = <(int, int)>[];
+    var n = 0;
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < cols; x++) {
+        if (grid[y][x] != Cell.coral) continue;
+        n++;
+        for (final (dx, dy) in const [(0, -1), (1, 0), (-1, 0), (0, 1)]) {
+          final u = x + dx, v = y + dy;
+          if (u >= 0 &&
+              u < cols &&
+              v > ice + 3 &&
+              v < rows &&
+              grid[v][u] == 0 &&
+              !(u == diver.x && v == diver.y)) {
+            free.add((u, v));
+          }
+        }
+      }
+    }
+    if (n > 0 && n < 8 && free.isNotEmpty) {
+      final (x, y) = free[_coralRnd.nextInt(free.length)];
+      grid[y][x] = Cell.coral;
+    }
+  }
+
+  void _lock() {
+    _previous = _current;
+    pieces++;
+    holdUsed = false;
+    fx.add(const Fx(FxKind.lock));
+    final cells = piece.cells;
+    for (var i = 0; i < cells.length; i++) {
+      final (x, y) = cells[i];
+      if (y >= ice && y >= 0) {
+        final s = piece.kind.specialAt(i);
+        grid[y][x] = s == 0 ? Cell.rubble : s;
+      }
+    }
+    // Un pezzo posato su di lei non la schiaccia: la fa salire.
+    var dy = diver.y;
+    while (dy >= 0 && grid[dy][diver.x] != 0) {
+      dy--;
+    }
+    if (dy < ice) {
+      diver = diver.copy(y: max(0, dy));
+      _lose(Cause.ice);
+      return;
+    }
+    diver = diver.copy(y: dy);
+    if (pieces % 4 == 0) _growCoral();
+
+    final full = [
+      for (var y = 0; y < rows; y++)
+        if (grid[y].every((t) => t != 0)) y,
+    ];
+    final n = full.length;
+    if (n > 0) {
+      final lost = full.any((y) => grid[y].any(Cell.crate));
+      for (final y in full) {
+        grid.removeAt(y);
+        grid.insert(0, List<int>.filled(cols, 0));
+      }
+      diver = diver.copy(y: diver.y + full.where((y) => y > diver.y).length);
+      lines += n;
+      air = min(100.0, air + airForLines[n]);
+      fx.add(Fx(
+        lost ? FxKind.lost : FxKind.line,
+        text: lost ? 'Cassa persa!' : '+${airForLines[n].round()} ossigeno',
+        rows: full,
+        y: full.first,
+        n: n,
+      ));
+    }
+    if (n > 1) {
+      ice = max(0, ice - 1);
+      signals = min(6, signals + 1);
+      left = level.ice;
+      attack += n - 1;
+    } else if (--left <= 0) {
+      left = level.ice;
+      _lowerIce(1);
+    }
+    _check();
+    if (!playing) return;
+    _maybeSendAir();
+    _spawn(_pull());
+  }
+
+  void _lowerIce(int by) {
+    ice = min(rows, ice + by);
+    for (var y = 0; y < ice; y++) {
+      grid[y].fillRange(0, cols, 0);
+    }
+    fx.add(const Fx(FxKind.ice));
+  }
+
+  /// Attacco ricevuto nel versus.
+  void receiveIce(int by) {
+    if (!playing || by <= 0) return;
+    _lowerIce(by);
+    fx.add(Fx(FxKind.attack, text: 'Ghiaccio nemico!', y: ice + 3));
+    _check();
+    if (!playing) return;
+    // Il pezzo che cade non deve restare murato dentro il ghiaccio.
+    final top = piece.cells.map((c) => c.$2).reduce(min);
+    if (top < ice) {
+      final p = piece.moved(dy: ice - top);
+      if (fits(p)) piece = p;
+    }
+  }
+
+  /// Poco ossigeno e nessuna cassa d'aria sul campo: ne arriva una.
+  void _maybeSendAir() {
+    if (air >= 40 || pieces - _lastSos < 6) return;
+    if (grid.any((r) => r.contains(Cell.air))) return;
+    if (queue.take(2).any((k) => k.special == Cell.air)) return;
+    final s = queue.first.shape;
+    queue[0] =
+        PieceKind(s, Cell.air, _coralRnd.nextInt(shapes[s].cells.length));
+    _lastSos = pieces;
+    fx.add(const Fx(FxKind.sos, text: 'Aria in arrivo!', y: 7));
+  }
+
+  void _lose(Cause c) {
+    if (!playing) return;
+    status = Status.lose;
+    cause = c;
+  }
+
+  void _check() {
+    if (!playing) return;
+    if (diver.y < ice) {
+      _lose(Cause.ice);
+    } else if (diver.y == rows - 1) {
+      status = Status.win;
+    }
+  }
+
+  // ---- tempo ----
+
+  void tick(double ms) {
+    if (!playing) return;
+    time += ms;
+    air -= ms / 10 / level.air;
+    if (air <= 0) {
+      air = 0;
+      _lose(Cause.air);
+      return;
+    }
+    if (diver.stop > 0) diver = diver.copy(stop: max(0.0, diver.stop - ms));
+    if (diver.wait > 0) {
+      final w = diver.wait - ms;
+      diver = w <= 0 ? diver.copy(wait: 0, target: -1) : diver.copy(wait: w);
+    }
+    _walk += ms;
+    final next = step(diver, grid, ice);
+    final pace = switch (next.move) {
+      Move.fall => 130,
+      Move.rise => 170,
+      Move.crack => 420,
+      _ => 560,
+    };
+    if (_walk >= pace) {
+      _walk = 0;
+      _enter(next);
+      _check();
+      if (!playing) return;
+    }
+    if (fits(piece.moved(dy: 1))) {
+      _fall += ms;
+      if (_fall >= level.gravity) softDrop();
+    } else {
+      _rest += ms;
+      if (_rest >= 550) _lock();
+    }
+  }
+
+  /// Riporta in cima l'ultimo pezzo posato.
+  bool undo() {
+    final s = _previous;
+    if (s == null || undos < 1) return false;
+    s.restore(this);
+    undos--;
+    _previous = null;
+    _current = s;
+    return true;
+  }
+}
+
+/// Copia dello stato all'arrivo di un pezzo.
+class _Saved {
+  _Saved(Game g)
+      : grid = [for (final r in g.grid) List<int>.of(r)],
+        piece = g.piece,
+        diver = g.diver,
+        ice = g.ice,
+        left = g.left,
+        air = g.air,
+        signals = g.signals,
+        queue = List.of(g.queue),
+        held = g.held,
+        pieces = g.pieces,
+        lines = g.lines,
+        crates = g.crates,
+        time = g.time,
+        lastSos = g._lastSos;
+
+  final List<List<int>> grid;
+  final Piece piece;
+  final Diver diver;
+  final int ice, left, signals, pieces, lines, crates, lastSos;
+  final double air, time;
+  final List<PieceKind> queue;
+  final PieceKind? held;
+
+  void restore(Game g) {
+    g.grid = [for (final r in grid) List<int>.of(r)];
+    g.piece = piece;
+    g.diver = diver;
+    g.ice = ice;
+    g.left = left;
+    g.air = air;
+    g.signals = signals;
+    g.queue = List.of(queue);
+    g.held = held;
+    g.holdUsed = false;
+    g.pieces = pieces;
+    g.lines = lines;
+    g.crates = crates;
+    g.time = time;
+    g.spawnedAt = time;
+    g._lastSos = lastSos;
+    g._walk = 0;
+    g._fall = 0;
+    g._rest = 0;
+    g.status = Status.play;
+    g.cause = Cause.none;
+    g.fx.clear();
+  }
+}

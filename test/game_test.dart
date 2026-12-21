@@ -1,0 +1,72 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sottoghiaccio/core/bot.dart';
+import 'package:sottoghiaccio/core/game.dart';
+import 'package:sottoghiaccio/core/levels.dart';
+
+Game play(int level, int seed, [Skill skill = Skill.sharp]) {
+  final g = Game(level, seed: seed);
+  final bot = Bot(g, skill, seed: seed);
+  while (g.playing && g.pieces < 400) {
+    bot.tick(20);
+    g.tick(20);
+  }
+  return g;
+}
+
+void main() {
+  test('i livelli sono larghi 8 e nessuna riga parte già completa', () {
+    for (final l in levels) {
+      for (var i = 0; i < l.map.length; i++) {
+        expect(l.map[i].length, cols);
+        expect(l.row(i).every((t) => t != 0), isFalse);
+      }
+    }
+  });
+
+  test('nessun livello si vince stando fermi', () {
+    for (var l = 0; l < levels.length; l++) {
+      final p = Game(l, seed: 1).path(300);
+      expect(p.isNotEmpty && p.last.y == rows - 1, isFalse,
+          reason: 'livello ${l + 1}');
+    }
+  });
+
+  test('ogni livello si può vincere', () {
+    for (var l = 0; l < levels.length; l++) {
+      var wins = 0;
+      for (var seed = 0; seed < 40; seed++) {
+        if (play(l, seed).status == Status.win) wins++;
+      }
+      // ignore: avoid_print
+      print('livello ${l + 1}: $wins vittorie su 40');
+      expect(wins, greaterThan(10), reason: 'livello ${l + 1}');
+    }
+  });
+
+  test('stesso seme, stessi pezzi', () {
+    final a = Game(4, seed: 7), b = Game(4, seed: 7);
+    expect([for (final k in a.queue) k.shape], [for (final k in b.queue) k.shape]);
+  });
+
+  test('annulla riporta campo, pezzo e ossigeno', () {
+    final g = Game(3, seed: 5);
+    final before = [for (final r in g.grid) [...r]];
+    final kind = g.piece.kind;
+    g.drop();
+    expect(g.pieces, 1);
+    expect(g.undo(), isTrue);
+    expect(g.grid, before);
+    expect(g.piece.kind, kind);
+    expect(g.pieces, 0);
+    expect(g.undos, 2);
+    expect(g.undo(), isFalse);
+  });
+
+  test('l’attacco abbassa il ghiaccio', () {
+    final g = Game(2, seed: 3)..receiveIce(2);
+    expect(g.ice, 2);
+    expect(g.playing, isTrue);
+    g.receiveIce(rows);
+    expect(g.status, Status.lose);
+  });
+}

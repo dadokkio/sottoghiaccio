@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<title>Abissi prototipo</title>
+<meta name="claude:search" content="Falling-block puzzle game prototype in Italian. The player drops rubble pieces and clears rows so a small diver can walk down to the sea floor before the ice above reaches her or her oxygen runs out. Special blocks (glass, crates, bubbles, coral) react to the diver. Ten levels, touch and keyboard controls, dark teal sea with a yellow diver and coral pieces.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:dark;--sea:#07404a;--deep:#03222b;--ink:#eafaf8;--soft:#a9d3d2;--coral:#ff7d5c;--brass:#ffcb45;--ice:#d9f4fb}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:linear-gradient(#0c5a63,var(--deep) 85%) fixed;color:var(--ink);font:600 15px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:800 15px/1.15 Nunito,system-ui,sans-serif;color:var(--ink);background:#0f5964;border:0;border-radius:12px;min-height:44px;padding:6px 8px;cursor:pointer;touch-action:manipulation}
+button:active{background:#18727f}button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{height:100%;max-width:560px;margin:auto;padding:8px 16px max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;position:relative}
+header{display:flex;align-items:center;gap:12px}
+h1{font:400 26px/1 "Lilita One",Nunito,sans-serif;margin:0}
+#lv{flex:1;color:var(--soft)}
+#air{display:flex;align-items:center;gap:10px}
+#tank{flex:1;height:14px;border-radius:7px;background:#02171d;overflow:hidden}
+#o2{height:100%;width:100%;background:#6fe3df;border-radius:7px}
+#air.low #o2{background:var(--coral)}
+#n2{width:2.6em;text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<div id="app">
+<header><h1>Abissi</h1><span id="lv">Livello 1</span><button id="undo">Annulla 3</button><button id="pause">Pausa</button></header>
+<div id="air"><span>Ossigeno</span><div id="tank"><div id="o2"></div></div><span id="n2">100</span></div>
+<style>
+main{flex:1;min-height:0;display:flex;justify-content:center;gap:12px}
+#well{flex:1;min-height:0;display:flex;justify-content:flex-end;align-items:center;touch-action:none}
+#board{display:block;border-radius:10px;touch-action:none}
+aside{width:108px;flex:none;display:flex;flex-direction:column;gap:8px;justify-content:center;font-size:14px}
+aside canvas{display:block;width:92px;height:44px;margin:auto}
+aside button{width:100%}
+#hold{padding:6px 0 2px}
+#icebox{background:var(--ice);color:#0a3d49;border-radius:12px;padding:6px 8px;text-align:center;line-height:1.2}
+#icebox b{font:400 26px/1 "Lilita One",sans-serif;display:block}
+#sig{color:var(--brass);text-align:center}
+#stop,#call{background:var(--brass);color:#3a2700}
+#pad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+#drop{margin-left:14px}#pad span{font-size:13px;line-height:1}#rot,#drop{gap:0;align-content:center}#undo{padding-inline:12px}
+#pad button{height:54px;display:grid;place-items:center}
+#pad svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#drop{background:var(--coral);color:#3d0f02}
+@media(max-height:600px){aside{gap:5px}#pad button{height:44px}}
+</style>
+<main>
+<div id="well"><canvas id="board" aria-label="Campo di gioco"></canvas></div>
+<aside>
+<div>Prossimi<canvas id="q0"></canvas><canvas id="q1"></canvas></div>
+<button id="hold">Riserva<canvas id="qh"></canvas></button>
+<div id="icebox">Ghiaccio tra<b id="left">5</b><span id="leftw">pezzi</span></div>
+<div id="sig">Segnali: 4</div>
+<button id="stop">Fermati</button>
+<button id="call">Vieni qui</button>
+</aside>
+</main>
+<div id="pad">
+<button id="lt" aria-label="Sinistra"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+<button id="rt" aria-label="Destra"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+<button id="rot" aria-label="Ruota"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5"/></svg><span>Ruota</span></button>
+<button id="drop" aria-label="Cala fino in fondo"><svg viewBox="0 0 24 24"><path d="M12 3v12m-6-5 6 6 6-6M5 21h14"/></svg><span>Cala</span></button>
+</div>
+<style>
+#veil{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:#021a21f5;overflow:auto;z-index:2}
+#veil[hidden]{display:none}
+#card{width:100%;max-width:400px}
+#card h2{font:400 38px/1.05 "Lilita One",Nunito,sans-serif;margin:0 0 8px}
+#card p{margin:0 0 10px;font-size:16px}
+#card .go{width:100%;background:var(--coral);color:#3d0f02;font-size:18px;min-height:52px;margin:6px 0 14px}
+#lvls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:6px}
+.leg{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px 12px;margin:10px 0;align-items:start}.leg canvas{width:44px;height:44px}.leg p{margin:0!important}
+#mute{margin-top:12px;padding-inline:16px}
+#save{width:100%;min-height:52px;background:var(--brass);color:#3a2700;font-size:18px}
+#lvls [aria-current]{background:var(--brass);color:#3a2700}
+small{font-size:14px;color:var(--soft);display:block;margin-top:12px}
+</style>
+<div id="veil"><div id="card"></div></div>
+</div>
+<script id="core">
+// ---- Regole del gioco (nessun disegno qui) ----
+const W=8,H=15;
+// Pezzi: n = lato del riquadro, c = quadretti [x,y]
+const SH=[
+ {n:3,c:[[0,1],[1,1],[2,1]]},{n:2,c:[[0,0],[0,1],[1,1]]},{n:4,c:[[0,1],[1,1],[2,1],[3,1]]},
+ {n:2,c:[[0,0],[1,0],[0,1],[1,1]]},{n:3,c:[[1,0],[0,1],[1,1],[2,1]]},{n:3,c:[[1,0],[2,0],[0,1],[1,1]]},
+ {n:3,c:[[0,0],[1,0],[1,1],[2,1]]},{n:3,c:[[2,0],[0,1],[1,1],[2,1]]},{n:3,c:[[0,0],[0,1],[1,1],[2,1]]}];
+// Caselle: 1 roccia, 2 maceria, 3 vetro, 4 cassa d'aria, 5 corallo, 6 bolla, 7 cassa calda, 8 cassa col piccone
+const CH={'#':1,v:3,a:4,c:5,b:6,i:7,p:8};
+// Livelli: map dall'alto in basso, ice = pezzi per ogni discesa del ghiaccio, air = secondi di ossigeno, g = ms per riga,
+// f = speciali che possono capitare nei pezzi, nw = speciale nuovo da presentare
+const LV=[
+ {ice:6,air:75,g:1000,f:[3],nw:3,map:["###..###","##v##..#",".#######"]},
+ {ice:6,air:70,g:950,f:[3,4],nw:4,map:["##..a.##","#####..#","#.##v###"]},
+ {ice:6,air:68,g:900,f:[3,4],nw:7,map:["#.i....#","###..###","##v####.","##.#####"]},
+ {ice:5,air:76,g:850,f:[3,4],nw:8,map:["##p#....","####..##",".####v##","###.####"]},
+ {ice:5,air:64,g:800,f:[3,4,6],nw:6,map:["#b.##..#","##v##.##","###a###.","###.##v#"]},
+ {ice:5,air:76,g:750,f:[3,4,6],nw:5,map:["...##...","##c##.p#","#.##va##","#####..#","###.####"]},
+ {ice:5,air:76,g:700,f:[3,4,6],map:["#..a...#","##.##c##","##v##..#","#.###i##","######.#"]},
+ {ice:4,air:74,g:650,f:[3,4,6],map:["##......","#v##.b##","#.##a###","#p##.c##","####v##.","##.#####"]},
+ {ice:4,air:72,g:600,f:[3,4,6,7],map:["...##...","#a.##.i#","###.#pc#","####v#.#","#.##v###","####.###"]},
+ {ice:4,air:70,g:550,f:[3,4,6,8],map:["##....##","##p..b##","#c####i#","##v##.##","##.##c##","####v##."]}];
+const solid=t=>t===1||t===2||t===3||t===5,crate=t=>t===4||t===7||t===8;
+const AIR=[0,5,12,22,30];
+const cells=p=>{const n=SH[p.k].n;return SH[p.k].c.map(([x,y])=>{for(let i=0;i<p.r;i++)[x,y]=[n-1-y,x];return[x+p.x,y+p.y]})};
+const fits=(G,p)=>cells(p).every(([x,y])=>x>=0&&x<W&&y<H&&(y<0||!G.g[y][x]));
+function pull(G){if(G.q.length<4){const b=SH.map((_,i)=>i);for(let i=b.length;i>1;){const j=Math.random()*i--|0;[b[i],b[j]]=[b[j],b[i]]}G.q.push(...b.map(k=>{const f=LV[G.lv].f;return Math.random()<.3?k+10*f[Math.random()*f.length|0]+100*(Math.random()*SH[k].c.length|0):k}))}return G.q.shift()}
+// code = forma + 10*speciale + 100*quale quadretto
+const spec=(code,i)=>code>9&&i===(code/100|0)?(code/10|0)%10:0;
+function spawn(G,code=pull(G)){
+ const k=code%10,p={k,code,r:0,x:(W-SH[k].n)>>1,y:0};p.y=G.ice-Math.min(...cells(p).map(c=>c[1]));
+ G.p=p;G.tf=0;G.tl=0;G.ts=G.t;if(!fits(G,p))return lose(G,'block');G.snap=JSON.stringify({...G,snap:'',prev:'',fx:[]})}
+// Torna a quando l'ultimo pezzo posato era ancora in cima
+function undo(G){if(!G.prev||G.und<1)return G;const n=JSON.parse(G.prev);n.und=G.und-1;n.snap=G.prev;n.prev='';return n}
+const lose=(G,w)=>{if(G.st==='play'){G.st='lose';G.why=w}};
+const check=G=>{if(G.st!=='play')return;if(G.d.y<G.ice)lose(G,'ice');else if(G.d.y===H-1)G.st='win'};
+function start(lv){
+ const L=LV[lv],m=L.map,g=[];
+ for(let y=0;y<H;y++)g.push([...(m[y-H+m.length]||'........')].map(c=>CH[c]||0));
+ const G={lv,g,ice:0,left:L.ice,o2:100,sig:4,q:[],hold:null,held:false,d:{x:1,y:0,dir:1,tx:null,wait:0,stop:0,up:0,air:0},tw:0,tf:0,tl:0,st:'play',why:'',und:3,snap:'',prev:'',ts:0,pieces:0,lines:0,t:0,fx:[]};
+ while(G.d.y<H-1&&!g[G.d.y+1][G.d.x])G.d.y++;
+ spawn(G);return G}
+// Un passo della palombara: la stessa funzione muove lei e calcola l'anteprima
+function step(G,d){
+ const s=(x,y)=>x<0||x>=W||y>=H||y<G.ice||solid(G.g[y][x]),{x,y}=d;
+ if(d.up>0&&!s(x,y-1))return{...d,y:y-1,up:d.up-1,mv:'rise'};
+ if(d.air){const dir=[d.dir,-d.dir].find(q=>!s(x+q,y));d={...d,up:0,air:0};if(dir)return{...d,x:x+dir,dir,mv:'walk'}}
+ if(y+1<H&&G.g[y+1][x]===3)return{...d,y:y+1,mv:'crack'};
+ if(!s(x,y+1))return{...d,y:y+1,mv:'fall'};
+ if(d.stop>0||d.tx===x)return{...d,mv:''};
+ const go=dir=>!s(x+dir,y)?{...d,x:x+dir,dir,mv:'walk'}:!s(x,y-1)&&!s(x+dir,y-1)?{...d,x:x+dir,y:y-1,dir,mv:'climb'}:null;
+ if(d.tx!==null){const dir=Math.sign(d.tx-x);return go(dir)||{...d,dir,mv:''}}
+ return go(d.dir)||go(-d.dir)||{...d,mv:''}}
+// Entra nella casella: rompe il vetro, scoppia la bolla, apre la cassa
+function enter(G,d){
+ const t=G.g[d.y][d.x];if(!t)return d;
+ G.g[d.y][d.x]=0;let m='';if(t===3)G.fx.push({rows:[],s:'glass'});
+ if(t===6){d={...d,up:3,air:1};m='Su!'}
+ if(t===8){for(let y=d.y+1;y<=d.y+2&&y<H;y++)G.g[y][d.x]=0;m='Piccone!'}
+ if(t===4){G.o2=Math.min(100,G.o2+30);m='+30 ossigeno'}
+ if(t===7){G.ice=Math.max(0,G.ice-2);m='Ghiaccio su!'}
+ if(crate(t)){G.sig=Math.min(6,G.sig+1);G.boxes=(G.boxes||0)+1}
+ if(m)G.fx.push({rows:[],m,y:d.y,s:t===6?'bubble':'crate'});
+ return d}
+function path(G,n=6){const r=[],V={...G,g:G.g.map(a=>[...a]),fx:[]};let d=G.d;for(let i=0;i<n;i++){d=step(V,d);if(!d.mv)break;d=enter(V,d);r.push(d);if(d.y===H-1)break}return r}
+// Il corallo si allarga in una casella libera vicina
+function grow(G){
+ const o=[];let n=0;G.g.forEach((r,y)=>r.forEach((t,x)=>{if(t!==5)return;n++;for(const[a,b]of[[0,-1],[1,0],[-1,0],[0,1]]){const u=x+a,v=y+b;if(u>=0&&u<W&&v>G.ice+3&&v<H&&!G.g[v][u]&&!(u===G.d.x&&v===G.d.y))o.push([u,v])}}));
+ if(n&&n<8&&o.length){const[x,y]=o[Math.random()*o.length|0];G.g[y][x]=5}}
+const shift=(G,dx)=>{const p={...G.p,x:G.p.x+dx};if(fits(G,p)){G.p=p;G.tl=0;return true}};
+function turn(G){for(const[a,b]of[[0,0],[1,0],[-1,0],[0,-1],[2,0],[-2,0]]){const p={...G.p,r:(G.p.r+1)%4,x:G.p.x+a,y:G.p.y+b};if(fits(G,p)){G.p=p;G.tl=0;return true}}}
+const down=G=>{const p={...G.p,y:G.p.y+1};if(fits(G,p)){G.p=p;G.tf=0;return true}};
+const ghost=G=>{let p=G.p,q;while(fits(G,q={...p,y:p.y+1}))p=q;return p};
+const drop=G=>{G.p=ghost(G);lock(G)};
+function swap(G){if(G.held)return;const k=G.p.code,h=G.hold;G.hold=k;h===null?spawn(G):spawn(G,h);G.held=true;return true}
+function signal(G,call){
+ if(G.sig<1)return;G.sig--;const d=G.d;
+ if(call){const xs=cells(G.p).map(c=>c[0]);d.tx=Math.round((Math.min(...xs)+Math.max(...xs))/2);d.wait=7000;d.stop=0}
+ else{d.stop=5000;d.tx=null;d.wait=0}return true}
+function lock(G){
+ const d=G.d,L=LV[G.lv];G.prev=G.snap;G.pieces++;G.held=false;
+ cells(G.p).forEach(([x,y],i)=>{if(y>=G.ice&&y>=0)G.g[y][x]=spec(G.p.code,i)||2});
+ // Un pezzo posato su di lei non la schiaccia: la fa salire
+ while(d.y>=0&&G.g[d.y][d.x])d.y--;
+ if(G.pieces%4===0)grow(G);
+ const full=[];G.g.forEach((r,y)=>{if(r.every(Boolean))full.push(y)});
+ const lost=full.some(y=>G.g[y].some(crate));
+ for(const y of full){G.g.splice(y,1);G.g.unshift(Array(W).fill(0))}
+ const n=full.length;
+ if(n){d.y+=full.filter(y=>y>d.y).length;G.lines+=n;G.o2=Math.min(100,G.o2+AIR[n]);G.fx.push({rows:full,y:full[0],m:lost?'Cassa persa!':'+'+AIR[n]+' ossigeno',bad:lost,s:lost?'lost':'line',n})}
+ if(n>1){G.ice=Math.max(0,G.ice-1);G.sig=Math.min(6,G.sig+1);G.left=L.ice}
+ else if(--G.left<=0){G.ice++;G.left=L.ice;for(let y=0;y<G.ice;y++)G.g[y].fill(0)}
+ check(G);
+ // Poco ossigeno e nessuna cassa d'aria in vista: ne arriva una nel prossimo pezzo
+ if(G.o2<40&&G.pieces-(G.sos??-9)>=6&&!G.g.some(r=>r.includes(4))){
+  while(G.q.length<4)G.q.push(Math.random()*SH.length|0);
+  if(!G.q.slice(0,2).some(c=>c>9&&(c/10|0)%10===4)){const k=G.q[0]%10;G.q[0]=k+40+100*(Math.random()*SH[k].c.length|0);G.sos=G.pieces;G.fx.push({rows:[],m:'Aria in arrivo!',y:7,s:'sos'})}}
+ if(G.st==='play')spawn(G)}
+function tick(G,dt){
+ if(G.st!=='play')return;
+ const L=LV[G.lv],d=G.d;G.t+=dt;
+ if((G.o2-=dt/10/L.air)<=0){G.o2=0;return lose(G,'air')}
+ if(d.stop>0)d.stop=Math.max(0,d.stop-dt);
+ if(d.wait>0&&(d.wait-=dt)<=0)d.tx=null;
+ G.tw+=dt;const nx=step(G,d);
+ if(G.tw>=({fall:130,rise:170,crack:420}[nx.mv]||560)){G.tw=0;G.d=enter(G,nx);check(G);if(G.st!=='play')return}
+ if(fits(G,{...G.p,y:G.p.y+1})){if((G.tf+=dt)>=L.g)down(G)}
+ else if((G.tl+=dt)>=550)lock(G)}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('board'),c=cv.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let G,on=false,S=28,dv={x:1,y:0},fx=[],best=0,last=0,shown='';
+try{best=Math.min(9,+localStorage.abissi||0)}catch{}
+const rr=(x,a,b,w,h,r)=>{x.beginPath();x.roundRect(a,b,w,h,r);x.fill()};
+
+function stone(x,a,b,s,col,lit,dark,seed){
+ x.fillStyle=dark;rr(x,a+.5,b+.5,s-1,s-1,s*.16);
+ x.fillStyle=col;rr(x,a+.5,b+.5,s-1,s*.84,s*.16);
+ x.fillStyle=lit;rr(x,a+s*.14,b+s*.1,s*.5,s*.09,s*.04);
+ if(seed%3===0){x.strokeStyle=dark;x.lineWidth=s*.05;x.beginPath();x.moveTo(a+s*.62,b+s*.3);x.lineTo(a+s*.48,b+s*.5);x.lineTo(a+s*.66,b+s*.68);x.stroke()}}
+function special(x,a,b,s,t){
+ const L=(w,col,...p)=>{x.strokeStyle=col;x.lineWidth=s*w;x.lineCap=x.lineJoin='round';x.beginPath();p.forEach(([u,v],i)=>i?x.lineTo(a+u*s,b+v*s):x.moveTo(a+u*s,b+v*s));x.stroke()};
+ if(t===3){x.fillStyle='#9fe9f2b0';rr(x,a+1,b+1,s-2,s-2,s*.1);L(.08,'#f4feff',[.2,.5],[.5,.2]);L(.08,'#f4feff',[.22,.75],[.4,.57]);L(.05,'#1f7c8c',[.55,.95],[.62,.7],[.5,.55],[.8,.35],[.95,.4])}
+ else if(t===5){x.fillStyle='#5b2350';rr(x,a+.5,b+.5,s-1,s-1,s*.16);L(.15,'#ff6fae',[.5,.9],[.5,.2]);L(.13,'#ff6fae',[.5,.65],[.22,.5],[.22,.25]);L(.13,'#ff6fae',[.5,.75],[.78,.55],[.78,.3])}
+ else if(t===6){x.fillStyle='#c9fbff40';x.strokeStyle='#e6feff';x.lineWidth=s*.07;x.beginPath();x.arc(a+s/2,b+s/2,s*.41,0,7);x.fill();x.stroke();L(.1,'#e6feff',[.5,.72],[.5,.32]);L(.1,'#e6feff',[.33,.47],[.5,.3],[.67,.47])}
+ else{x.fillStyle='#5a3410';rr(x,a+.5,b+.5,s-1,s-1,s*.1);x.fillStyle='#c98a3c';rr(x,a+s*.08,b+s*.08,s*.84,s*.78,s*.06);
+  x.fillStyle='#fff6e0';x.beginPath();x.arc(a+s/2,b+s*.47,s*.32,0,7);x.fill();
+  if(t===4){x.fillStyle='#0d8a96';for(const[u,v,q]of[[.42,.52,.13],[.61,.38,.09],[.62,.6,.06]]){x.beginPath();x.arc(a+u*s,b+v*s,q*s,0,7);x.fill()}}
+  if(t===7){x.fillStyle='#e2472a';x.beginPath();x.moveTo(a+s*.5,b+s*.2);x.quadraticCurveTo(a+s*.78,b+s*.5,a+s*.6,b+s*.7);x.lineTo(a+s*.4,b+s*.7);x.quadraticCurveTo(a+s*.24,b+s*.48,a+s*.5,b+s*.2);x.fill()}
+  if(t===8){L(.08,'#3a2700',[.36,.68],[.6,.36]);L(.1,'#4a6a70',[.4,.27],[.6,.34],[.7,.54])}}}
+const rock=(x,a,b,s,k,seed)=>k>2?special(x,a,b,s,k):k===1?stone(x,a,b,s,'#6f9290','#93b3b0','#3f5f61',seed):stone(x,a,b,s,'#a9bdb4','#cfdcd4','#6a8580',seed);
+const live=(x,a,b,s,t)=>{if(!t)return stone(x,a,b,s,'#ff7d5c','#ffb8a3','#b8452a',1);special(x,a,b,s,t);x.strokeStyle='#ff7d5c';x.lineWidth=s*.1;x.beginPath();x.roundRect(a+s*.06,b+s*.06,s*.88,s*.88,s*.14);x.stroke()};
+
+function diver(x,y,dir,t,idle){
+ const s=S,b=idle?0:Math.sin(t/110)*s*.1;
+ c.save();c.translate((x+.5)*s,(y+1)*s);c.scale(dir,1);
+ c.fillStyle='#7a4b12';rr(c,-s*.24+b,-s*.13,s*.2,s*.13,s*.04);rr(c,s*.05-b,-s*.13,s*.2,s*.13,s*.04);
+ c.fillStyle='#4b8f97';rr(c,-s*.42,-s*.5,s*.2,s*.36,s*.07);
+ c.fillStyle='#f3ead2';rr(c,-s*.26,-s*.46,s*.52,s*.36,s*.13);
+ c.fillStyle='#ffcb45';c.beginPath();c.arc(0,-s*.6,s*.34,0,7);c.fill();
+ c.fillStyle='#d99a1c';rr(c,-s*.26,-s*.36,s*.52,s*.08,s*.04);
+ c.fillStyle='#0b4753';c.beginPath();c.arc(s*.09,-s*.62,s*.2,0,7);c.fill();
+ c.fillStyle='#eafaf8';c.beginPath();c.arc(s*.04,-s*.62,s*.045,0,7);c.arc(s*.18,-s*.62,s*.045,0,7);c.fill();
+ c.restore()}
+
+function draw(t){
+ const w=W*S,h=H*S;
+ let gr=c.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#0e6470');gr.addColorStop(1,'#042730');
+ c.fillStyle=gr;c.fillRect(0,0,w,h);
+ // città sommersa
+ c.fillStyle='#0a4a55';[[0,7,1.6],[1.9,5,1.2],[3.5,8,1.5],[5.3,6,1],[6.6,4,1.4]].forEach(([x,y,b])=>{c.fillRect(x*S,(H-y)*S,b*S,y*S);c.beginPath();c.moveTo(x*S,(H-y)*S);c.lineTo((x+b/2)*S,(H-y-.8)*S);c.lineTo((x+b)*S,(H-y)*S);c.fill()});
+ if(!calm){c.fillStyle='#bdf0ee33';for(let i=0;i<9;i++){const y=h-((t*.02*(1+i%3)+i*97)%h);c.beginPath();c.arc((i*37%100)/100*w+Math.sin(t/900+i)*5,y,1.5+i%3,0,7);c.fill()}}
+ // fondale
+ c.fillStyle='#ffcb4530';c.fillRect(0,(H-1)*S,w,S);
+ if(!G)return;
+ G.g.forEach((r,y)=>r.forEach((k,x)=>k&&rock(c,x*S,y*S,S,k,x*7+y*5)));
+ c.fillStyle='#ffcb45';c.fillRect(0,h-3,w,3);
+ if(G.st==='play'){
+  c.strokeStyle='#ffb8a3';c.lineWidth=1.5;c.setLineDash([4,3]);for(const[x,y]of cells(ghost(G)))if(y>=G.ice)c.strokeRect(x*S+2.5,y*S+2.5,S-5,S-5);c.setLineDash([]);
+  cells(G.p).forEach(([x,y],i)=>y>=G.ice&&live(c,x*S,y*S,S,spec(G.p.code,i)));
+ }
+ // anteprima dei prossimi passi
+ path(G).forEach((d,i)=>{c.globalAlpha=1-i*.13;c.fillStyle='#ffcb45';c.strokeStyle='#3a2700';c.lineWidth=1.5;c.beginPath();c.arc((d.x+.5)*S,(d.y+.62)*S,S*(.17-i*.014),0,7);c.fill();c.stroke()});c.globalAlpha=1;
+ if(G.d.tx!==null){c.fillStyle='#ffcb4538';c.fillRect(G.d.tx*S,G.ice*S,S,h)}
+ const idle=!step(G,G.d).mv;const fear=G.st==='play'&&(G.d.y-G.ice<3||G.o2<=25);diver(dv.x+(fear&&!calm?Math.sin(t/28)*.05:0),dv.y,G.d.dir,t,idle&&!fear);
+ if(fear){c.fillStyle='#ff7d5c';c.strokeStyle='#03222b';c.lineWidth=3;c.textAlign='center';c.font=`400 ${S*.95}px "Lilita One",sans-serif`;const u=(dv.x+(dv.x>W-2?-.35:1.25))*S,v=(dv.y+.45)*S;c.strokeText('!',u,v);c.fillText('!',u,v)}
+ if(G.d.stop>0){c.strokeStyle='#ffcb45';c.lineWidth=3;c.beginPath();c.arc((dv.x+.5)*S,(dv.y+.4)*S,S*.62,-1.57,-1.57+6.28*G.d.stop/5000);c.stroke()}
+ // ghiaccio
+ const iy=G.ice*S;c.fillStyle='#d9f4fb';c.fillRect(0,0,w,iy+S*.1);c.beginPath();for(let x=0;x<W*2;x++){const a=x*S/2;c.moveTo(a,iy);c.lineTo(a+S*.25,iy+S*(x%3?.22:.36));c.lineTo(a+S/2,iy)}c.fill();
+ c.fillStyle='#a8dcec';for(let y=0;y<G.ice;y++)for(let x=y%2;x<W;x+=2)rr(c,x*S+S*.2,y*S+S*.35,S*.9,S*.1,2);
+ fx=fx.filter(f=>t-f.t<1000);
+ for(const f of fx){if(!f.m)continue;const k=(t-f.t)/1000;c.globalAlpha=1-k;c.fillStyle='#eafaf8';for(const y of f.rows)c.fillRect(0,y*S+S*k/2,w,S*(1-k));c.font=`400 ${S*1.05}px "Lilita One",sans-serif`;c.textAlign='center';c.lineWidth=5;c.strokeStyle='#03222b';const y=Math.max(iy+S*1.5,f.y*S-S*k),m=f.m;c.font=`400 ${S*.95}px "Lilita One",sans-serif`;c.strokeText(m,w/2,y);c.fillStyle=f.bad?'#ff9a80':'#6fe3df';c.fillText(m,w/2,y);c.globalAlpha=1}
+}
+// ---- suoni, generati al momento
+let ac=null,mute=false,al=0,was={};try{mute=localStorage.abissiMuto==='1'}catch{}
+const wake=()=>{if(mute)return;try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}};
+for(const e of['pointerup','click','keydown'])addEventListener(e,wake,true);
+function note(f,len=.1,type='sine',vol=.12,to=f,at=0){if(mute||ac?.state!=='running')return;const t=ac.currentTime+at,o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+len);v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+len)}
+const tune=(a,type,vol,gap=.08)=>a.forEach((f,i)=>note(f,.18,type,vol,f,i*gap));
+const SND={move:()=>note(300,.03,'triangle',.05),rot:()=>note(420,.05,'triangle',.07,520),lock:()=>note(130,.12,'sine',.25,60),ice:()=>{note(1900,.25,'triangle',.05,700);note(90,.3,'sawtooth',.06,50)},
+ glass:()=>[2300,3100,1800,2700].forEach((f,i)=>note(f,.09,'triangle',.07,f*.7,i*.035)),crate:()=>tune([523,659,784,1047],'triangle',.13),bubble:()=>note(250,.35,'sine',.16,950),lost:()=>tune([330,262,196],'square',.045,.11),line:n=>tune([392,494,587,784].slice(0,n+1),'sine',.15),sos:()=>tune([880,1175],'sine',.1,.12),low:()=>note(740,.13,'square',.035,620),win:()=>tune([392,523,659,784,1047],'triangle',.14,.12),lose:()=>note(300,.8,'sawtooth',.07,60),stop:()=>note(600,.08,'square',.04),call:()=>tune([600,800],'square',.04)};
+function hear(t){
+ if(G.pieces>was.p)SND.lock();if(G.ice>was.i)SND.ice();was={p:G.pieces,i:G.ice};
+ if(G.o2<=25&&G.st==='play'&&t-al>1300){al=t;SND.low()}
+ if(G.st!=='play')SND[G.st]()}
+function mini(id,k){const e=$(id),x=e.getContext('2d'),r=devicePixelRatio||1;e.width=92*r;e.height=44*r;x.scale(r,r);if(k==null)return;const q=SH[k%10].c,s=17,xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),ax=Math.min(...xs),ay=Math.min(...ys),ox=(92-(Math.max(...xs)-ax+1)*s)/2,oy=(44-(Math.max(...ys)-ay+1)*s)/2;q.forEach(([a,b],i)=>live(x,ox+(a-ax)*s,oy+(b-ay)*s,s,spec(k,i)))}
+function hud(){
+ const o=Math.ceil(G.o2);$('o2').style.width=G.o2+'%';$('n2').textContent=o;$('air').className=o<=25?'low':'';
+ const k=[G.lv,G.q[0],G.q[1],G.hold,G.left,G.sig,G.held,G.und,!!G.prev].join();if(k===shown)return;shown=k;
+ $('lv').textContent=`Livello ${G.lv+1}`;mini('q0',G.q[0]);mini('q1',G.q[1]);mini('qh',G.hold);
+ $('left').textContent=G.left;$('leftw').textContent=G.left===1?'pezzo':'pezzi';$('sig').textContent='Segnali: '+G.sig;$('stop').disabled=$('call').disabled=!G.sig;$('hold').disabled=G.held;$('undo').textContent='Annulla '+G.und;$('undo').disabled=!G.und||!G.prev}
+
+const WHY={ice:['Presa dal ghiaccio','Il ghiaccio l’ha raggiunta. Due righe in un colpo solo lo fanno risalire.'],air:['Ossigeno finito','Le righe ne ridanno poco: una cassa d’aria vale quanto quattro righe insieme.'],block:['Pozzo ostruito','Le macerie sono arrivate fino al ghiaccio e non c’era posto per un altro pezzo.']};
+function show(html,go){on=false;$('card').innerHTML=html+`<b>Scegli un livello</b><div id="lvls">${LV.map((_,i)=>`<button data-l="${i}" ${G&&i===G.lv?'aria-current="true"':''} aria-label="Livello ${i+1}">${i+1}</button>`).join('')}</div>`;$('veil').hidden=false;
+ $('card').querySelector('.go').onclick=go;$('lvls').onclick=e=>{const l=e.target.dataset.l;if(l!=null)play(+l)}}
+const SP={3:['Vetro','Si rompe quando lei ci sale sopra: è il suo modo di scavare senza fare righe.'],4:['Cassa d’aria','La apre solo lei, passandoci: +30 ossigeno e un segnale. Se cancelli la riga, la cassa è persa.'],7:['Cassa calda','Fa risalire il ghiaccio di due gradini, più un segnale.'],8:['Cassa col piccone','Rompe i due blocchi sotto di lei, più un segnale.'],6:['Bolla','La solleva di tre caselle e la sposta di lato: utile per uscire da una buca, rischiosa vicino al ghiaccio.'],5:['Corallo','Si allarga ogni 4 pezzi. Toglilo con una riga prima che chiuda i passaggi.']};
+const legend=a=>`<div class="leg">${a.map(t=>`<canvas data-t="${t}" width="88" height="88"></canvas><p><b>${SP[t][0]}</b><br>${SP[t][1]}</p>`).join('')}</div>`;
+const paint=()=>$('card').querySelectorAll('canvas').forEach(e=>special(e.getContext('2d'),2,2,84,+e.dataset.t));
+const seen={};
+const resume=()=>{$('veil').hidden=true;on=true;last=0};
+function play(l){G=start(l);dv={x:G.d.x,y:G.d.y};fx=[];const n=LV[l].nw;
+ if(n&&!seen[n]){seen[n]=1;show(`<h2>Livello ${l+1}</h2>${legend([n])}<button class="go">Immergiti</button>`,resume);paint()}else resume()}
+function pause(){if(on&&G.st==='play'){show(`<h2>Pausa</h2><button class="go">Riprendi</button>`,resume);$('card').insertAdjacentHTML('beforeend','<button id="mute">Suoni: '+(mute?'no':'sì')+'</button><br><br><b>Blocchi speciali</b>'+legend([3,4,7,8,6,5]));paint();$('mute').onclick=e=>{mute=!mute;try{localStorage.abissiMuto=mute?1:0}catch{}e.target.textContent='Suoni: '+(mute?'no':'sì');wake()}}}
+function intro(){show(`<h2>Portala sul fondale</h2><p>La palombara cammina da sola: i pallini gialli mostrano i suoi prossimi passi. Aprile la strada con le righe, oppure guidala su vetri e casse.</p><p>Ogni pochi pezzi il ghiaccio scende di un gradino. Se la tocca, o se finisce l’ossigeno, hai perso.</p><p>Hai pochi segnali: <b>Fermati</b> la blocca 5 secondi, <b>Vieni qui</b> la chiama sotto il pezzo che cade.</p><button class="go">Gioca</button>`,()=>play(G.lv));
+ $('card').insertAdjacentHTML('beforeend','<small>Hai sbagliato pezzo? Annulla lo riporta in cima, 3 volte per livello. Sul campo: trascina per spostare, tocca per ruotare, scorri veloce in basso per far cadere. Da tastiera: frecce, Spazio, C riserva, Z annulla, F fermati, V vieni qui, P pausa.</small>')}
+function end(){
+ if(G.st==='win'){const l=G.lv,s=Math.round(G.t/1000);best=Math.max(best,Math.min(9,l+1));try{localStorage.abissi=best}catch{}
+  const m=`<p>${G.pieces} pezzi, ${G.lines} righe, ${G.boxes||0} casse, ${s} secondi.</p>`;
+  l<9?show(`<h2>Fondale raggiunto</h2>${m}<button class="go">Livello ${l+2}</button>`,()=>play(l+1)):show(`<h2>Abissi conquistati</h2><p>Hai finito tutti e 10 i livelli.</p>${m}<button class="go">Rigioca il 10</button>`,()=>play(9))}
+ else{const[a,b]=WHY[G.why];show(`<h2>${a}</h2><p>${b}</p><button class="go">Riprova</button>`,()=>play(G.lv));
+  if(G.why!=='air'&&G.prev&&G.und){$('card').querySelector('.go').insertAdjacentHTML('beforebegin',`<button id="save">Annulla l’ultimo pezzo (${G.und})</button>`);$('save').onclick=()=>{back();resume()}}}}
+
+const act={lt:()=>shift(G,-1),rt:()=>shift(G,1),rot:()=>turn(G),drop:()=>G.t-G.ts>250&&drop(G),down:()=>down(G),hold:()=>swap(G),stop:()=>signal(G,false),call:()=>signal(G,true)};
+const run=a=>{if(on&&G.st==='play'&&act[a]())SND[{lt:'move',rt:'move'}[a]||a]?.()};
+// pulsanti: sinistra e destra si ripetono tenendo premuto
+let rep=0;const quit=()=>{clearTimeout(rep);rep=0};
+for(const a of['lt','rt','rot','drop','hold','stop','call']){const b=$(a);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();quit();run(a);if(a==='lt'||a==='rt'){const f=()=>{run(a);rep=setTimeout(f,65)};rep=setTimeout(f,220)}});
+ b.addEventListener('click',e=>{if(e.detail===0)run(a)})}
+for(const e of['pointerup','pointercancel','blur'])addEventListener(e,quit);
+const back=()=>{G=undo(G);dv={x:G.d.x,y:G.d.y};fx=[]};
+$('undo').onclick=()=>{if(on)back()};
+$('pause').onclick=pause;
+document.addEventListener('visibilitychange',()=>document.hidden&&pause());
+document.addEventListener('contextmenu',e=>e.preventDefault());
+const KEY={ArrowLeft:'lt',ArrowRight:'rt',ArrowUp:'rot',ArrowDown:'down',' ':'drop',c:'hold',f:'stop',v:'call'};
+addEventListener('keydown',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;if((k==='z'||k==='Backspace')&&on){e.preventDefault();return back()}if(k==='p')return on?pause():G.st==='play'&&G.t>0&&resume();const a=KEY[k];if(!a||!on)return;e.preventDefault();if(e.repeat&&!['lt','rt','down'].includes(a))return;run(a)});
+// gesti sul campo
+let g=null;const w=$('well');
+w.addEventListener('pointerdown',e=>{g={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:e.timeStamp,m:0,p:G.pieces};try{w.setPointerCapture(e.pointerId)}catch{}});
+w.addEventListener('pointermove',e=>{if(!g||g.p!==G.pieces)return;const u=Math.max(20,S*.85);
+ while(Math.abs(e.clientX-g.x)>=u){const d=Math.sign(e.clientX-g.x);g.x+=d*u;g.m=1;run(d<0?'lt':'rt')}
+ if(e.timeStamp-g.t>200)while(e.clientY-g.y>=u){g.y+=u;g.m=1;run('down')}});
+w.addEventListener('pointerup',e=>{if(!g)return;const q=g,dy=e.clientY-q.y0,dx=e.clientX-q.x0,dt=e.timeStamp-q.t;g=null;if(q.p!==G.pieces)return;
+ if(dy>45&&dy>Math.abs(dx)*1.5&&dt<=260)run('drop');else if(!q.m&&Math.hypot(dx,dy)<14&&dt<350)run('rot')});
+w.addEventListener('pointercancel',()=>g=null);
+
+function size(){const r=$('well').getBoundingClientRect(),d=devicePixelRatio||1;S=Math.max(12,Math.floor(Math.min(r.width/W,r.height/H)));cv.style.width=W*S+'px';cv.style.height=H*S+'px';cv.width=W*S*d;cv.height=H*S*d;c.setTransform(d,0,0,d,0,0)}
+const ro=new ResizeObserver(size);ro.observe($('well'));
+function loop(t){
+ const dt=last?Math.min(60,t-last):0;last=t;
+ if(on){tick(G,dt);hear(t);for(const f of G.fx.splice(0)){fx.push({...f,t});SND[f.s]?.(f.n)}if(G.st!=='play')end()}
+ const k=calm?1:1-Math.exp(-dt/75);dv.x+=(G.d.x-dv.x)*k;dv.y+=(G.d.y-dv.y)*k;
+ draw(t);hud();requestAnimationFrame(loop)}
+const hot=window.claude?.hot;
+function boot(d){
+ if(d?.G?.st==='play'&&d.G.t>0){G=d.G;G.p.code??=G.p.k;G.und??=3;G.ts??=0;G.prev??='';G.snap??='';on=true;pause()}else{G=start(Math.min(best,9));intro()}
+ dv={x:G.d.x,y:G.d.y};size();requestAnimationFrame(loop)}
+hot?.snapshot(()=>({G}));
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>

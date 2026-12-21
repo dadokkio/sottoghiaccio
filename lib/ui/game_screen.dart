@@ -1,0 +1,741 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import '../audio.dart';
+import '../core/bot.dart';
+import '../core/game.dart';
+import '../core/levels.dart';
+import '../store.dart';
+import 'art.dart';
+import 'board_painter.dart';
+import 'legend.dart';
+import 'style.dart';
+
+enum _Veil { none, intro, pause, end }
+
+class GameScreen extends StatefulWidget {
+  const GameScreen({super.key, this.level = 0, this.rival});
+  final int level;
+
+  /// Se c'è, è una sfida contro l'IA.
+  final Skill? rival;
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  final _frame = ValueNotifier<int>(0);
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+
+  late int _level = widget.level;
+  late BoardView _me;
+  BoardView? _foe;
+  Bot? _bot;
+  _Veil _veil = _Veil.none;
+  String _hudKey = '';
+  double _alarm = 0;
+
+  bool get _versus => widget.rival != null;
+  Game get _g => _me.game;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _start(_level);
+    _ticker = createTicker(_tick)..start();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker.dispose();
+    _frame.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _pause();
+  }
+
+  void _start(int level) {
+    final seed = Random().nextInt(1 << 30);
+    if (_versus) {
+      _level = 2 + Random().nextInt(levels.length - 2);
+      _me = BoardView(Game(_level, seed: seed, undos: 0));
+      final other = Game(_level, seed: seed, undos: 0);
+      _foe = BoardView(other);
+      _bot = Bot(other, widget.rival!);
+      _veil = _Veil.none;
+    } else {
+      _level = level;
+      _me = BoardView(Game(level, seed: seed));
+      final intro = levels[level].intro;
+      _veil = intro != null && !Store.seen.contains(intro)
+          ? _Veil.intro
+          : _Veil.none;
+      if (_veil == _Veil.intro) Store.markSeen(intro!);
+    }
+  }
+
+  void _tick(Duration now) {
+    final ms = min(60.0, (now - _last).inMicroseconds / 1000);
+    _last = now;
+    if (_veil == _Veil.none) {
+      _g.tick(ms);
+      final foe = _foe;
+      if (foe != null && _g.playing) {
+        _bot!.tick(ms);
+        foe.game.tick(ms);
+        // Attacchi
+        final out = _g.attack, incoming = foe.game.attack;
+        _g.attack = 0;
+        foe.game.attack = 0;
+        foe.game.receiveIce(out);
+        _g.receiveIce(incoming);
+        foe.game.fx.clear();
+      }
+      _drain();
+      if (_g.air <= 25 && _g.playing) {
+        _alarm += ms;
+        if (_alarm > 1300) {
+          _alarm = 0;
+          Sfx.play('low');
+        }
+      }
+      if (!_g.playing || !(foe?.game.playing ?? true)) _finish();
+    }
+    _me.advance(ms);
+    _foe?.advance(ms);
+    _frame.value++;
+    final k = [
+      _level, _g.pieces, _g.left, _g.signals, _g.holdUsed, _g.undos, //
+      _g.canUndo, _g.ice, _veil,
+    ].join(' ');
+    if (k != _hudKey) setState(() => _hudKey = k);
+  }
+
+  void _drain() {
+    for (final f in _g.fx) {
+      _me.flashes.add(Flash(f, _me.clock));
+      switch (f.kind) {
+        case FxKind.lock:
+          Sfx.play('lock');
+          HapticFeedback.lightImpact();
+        case FxKind.line:
+          Sfx.play(f.n > 1 ? 'lines' : 'line');
+          HapticFeedback.mediumImpact();
+        case FxKind.lost:
+          Sfx.play('lost');
+        case FxKind.glass:
+          Sfx.play('glass');
+        case FxKind.bubble:
+          Sfx.play('bubble');
+        case FxKind.crate:
+          Sfx.play('crate');
+          HapticFeedback.mediumImpact();
+        case FxKind.ice:
+          Sfx.play('ice');
+        case FxKind.sos:
+          Sfx.play('sos');
+        case FxKind.attack:
+          HapticFeedback.heavyImpact();
+      }
+    }
+    _g.fx.clear();
+  }
+
+  bool get _won => _versus
+      ? _g.status == Status.win ||
+          (_g.playing && _foe!.game.status == Status.lose)
+      : _g.status == Status.win;
+
+  void _finish() {
+    if (_won) {
+      Sfx.play('win');
+      if (!_versus) Store.reached(min(levels.length - 1, _level + 1));
+    } else {
+      Sfx.play('lose');
+      HapticFeedback.heavyImpact();
+    }
+    setState(() => _veil = _Veil.end);
+  }
+
+  void _pause() {
+    if (_veil == _Veil.none && mounted) setState(() => _veil = _Veil.pause);
+  }
+
+  void _resume() => setState(() => _veil = _Veil.none);
+
+  void _again(int level) => setState(() => _start(level));
+
+  void _undo() {
+    if (_g.undo()) {
+      _me.snap();
+      _resume();
+    }
+  }
+
+  void _do(bool Function() action, String sound) {
+    if (_veil != _Veil.none || !_g.playing) return;
+    if (action()) Sfx.play(sound);
+  }
+
+  void _left() => _do(() => _g.shift(-1), 'move');
+  void _right() => _do(() => _g.shift(1), 'move');
+  void _rotate() => _do(_g.rotate, 'rotate');
+  void _soft() => _do(_g.softDrop, 'move');
+  void _drop() {
+    // Un doppio tocco non deve far cadere anche il pezzo dopo.
+    if (_veil != _Veil.none || _g.time - _g.spawnedAt < 250) return;
+    _g.drop();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: _veil != _Veil.none,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _pause();
+        },
+        child: Scaffold(
+          body: SeaBackground(
+            child: SafeArea(
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                    child: Column(
+                      children: [
+                        _header(),
+                        const SizedBox(height: 6),
+                        _airBar(),
+                        const SizedBox(height: 8),
+                        Expanded(child: _field()),
+                        const SizedBox(height: 10),
+                        _pad(),
+                      ],
+                    ),
+                  ),
+                  if (_veil != _Veil.none) Positioned.fill(child: _overlay()),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _header() => Row(
+        children: [
+          Expanded(
+            child: Text(
+              _versus ? 'Sfida l’IA' : 'Livello ${_level + 1}',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+            ),
+          ),
+          if (!_versus)
+            _chip('Annulla ${_g.undos}', _g.canUndo ? _undo : null),
+          const SizedBox(width: 8),
+          _chip('Pausa', _pause),
+        ],
+      );
+
+  Widget _chip(String label, VoidCallback? onTap) => FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: Tint.panel,
+          foregroundColor: Tint.text,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        onPressed: onTap,
+        child: Text(label),
+      );
+
+  Widget _airBar() => ValueListenableBuilder<int>(
+        valueListenable: _frame,
+        builder: (_, __, ___) => Row(
+          children: [
+            const Text('Ossigeno'),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: LinearProgressIndicator(
+                  minHeight: 14,
+                  value: _g.air / 100,
+                  backgroundColor: const Color(0xFF02171D),
+                  color: _g.air <= 25 ? Tint.coral : Tint.air,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 38,
+              child: Text('${_g.air.ceil()}', textAlign: TextAlign.right),
+            ),
+          ],
+        ),
+      );
+
+  Widget _field() => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: _Gestures(
+              onLeft: _left,
+              onRight: _right,
+              onSoft: _soft,
+              onRotate: _rotate,
+              onDrop: _drop,
+              pieceNumber: () => _g.pieces,
+              child: AspectRatio(
+                aspectRatio: cols / rows,
+                child: CustomPaint(painter: BoardPainter(_me, _frame)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 104,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(width: 104, child: _side()),
+            ),
+          ),
+        ],
+      );
+
+  Widget _side() {
+    final foe = _foe;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (foe != null) ...[
+          Text(widget.rival!.label, style: const TextStyle(color: Tint.soft)),
+          const SizedBox(height: 4),
+          CustomPaint(
+            size: const Size(88, 88 * rows / cols),
+            painter: BoardPainter(foe, _frame, small: true),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const Text('Prossimi'),
+        for (final k in _g.queue.take(foe == null ? 2 : 1))
+          CustomPaint(size: const Size(92, 42), painter: PiecePainter(k)),
+        const SizedBox(height: 6),
+        _tile(
+          onTap: _g.holdUsed ? null : () => _do(_g.hold, 'rotate'),
+          color: Tint.panel,
+          child: Column(
+            children: [
+              const Text('Riserva'),
+              CustomPaint(
+                  size: const Size(92, 38), painter: PiecePainter(_g.held)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        _tile(
+          color: Tint.ice,
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: Tint.onIce),
+            textAlign: TextAlign.center,
+            child: Column(
+              children: [
+                const Text('Ghiaccio tra'),
+                Text('${_g.left}',
+                    style: const TextStyle(
+                        fontSize: 26,
+                        height: 1.1,
+                        fontWeight: FontWeight.w900)),
+                Text(_g.left == 1 ? 'pezzo' : 'pezzi'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text('Segnali: ${_g.signals}',
+            style: const TextStyle(color: Tint.brass)),
+        const SizedBox(height: 4),
+        for (final (label, action) in [
+          ('Fermati', _g.signalStop),
+          ('Vieni qui', () => _g.signalCall()),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _tile(
+              onTap: _g.signals == 0 ? null : () => _do(action, 'signal'),
+              color: _g.signals == 0 ? Tint.panel : Tint.brass,
+              child: SizedBox(
+                height: 34,
+                child: Center(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: _g.signals == 0 ? Tint.soft : Tint.onBrass,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _tile(
+          {required Widget child, required Color color, VoidCallback? onTap}) =>
+      Material(
+        color: color,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            width: 104,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: child,
+          ),
+        ),
+      );
+
+  Widget _pad() => Row(
+        children: [
+          Expanded(
+            flex: 10,
+            child: _PadButton(
+                icon: Icons.chevron_left,
+                name: 'Sinistra',
+                onPress: _left,
+                repeat: true),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 10,
+            child: _PadButton(
+                icon: Icons.chevron_right,
+                name: 'Destra',
+                onPress: _right,
+                repeat: true),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 14,
+            child: _PadButton(
+                icon: Icons.rotate_right, label: 'Ruota', onPress: _rotate),
+          ),
+          // Staccato, per non premerlo al posto di Ruota.
+          const SizedBox(width: 24),
+          Expanded(
+            flex: 10,
+            child: _PadButton(
+              icon: Icons.vertical_align_bottom,
+              label: 'Cala',
+              onPress: _drop,
+              color: Tint.coral,
+              ink: Tint.onCoral,
+            ),
+          ),
+        ],
+      );
+
+  // ---- schermate sopra il gioco ----
+
+  Widget _overlay() => ColoredBox(
+        color: const Color(0xF5021A21),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: switch (_veil) {
+                  _Veil.intro => _introCard(),
+                  _Veil.pause => _pauseCard(),
+                  _Veil.end => _endCard(),
+                  _Veil.none => const [],
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget get _exit => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: BigButton('Torna al menu',
+            color: Tint.panel,
+            ink: Tint.text,
+            onTap: () => Navigator.of(context).pop()),
+      );
+
+  List<Widget> _introCard() => [
+        Text('Livello ${_level + 1}', style: titleStyle),
+        const SizedBox(height: 12),
+        if (_level == 0) ...[
+          const Text(
+            'La palombara cammina da sola: i pallini gialli mostrano i suoi prossimi passi. Aprile la strada con le righe, oppure guidala su vetri e casse.\n\n'
+            'Sul campo: trascina per spostare, tocca per ruotare, scorri veloce in basso per far cadere.',
+            style: bodyStyle,
+          ),
+          const SizedBox(height: 12),
+        ],
+        Legend([levels[_level].intro!]),
+        const SizedBox(height: 12),
+        BigButton('Immergiti', onTap: _resume),
+      ];
+
+  List<Widget> _pauseCard() => [
+        const Text('Pausa', style: titleStyle),
+        const SizedBox(height: 14),
+        BigButton('Riprendi', onTap: _resume),
+        const SizedBox(height: 10),
+        BigButton(
+          Sfx.muted ? 'Suoni: no' : 'Suoni: sì',
+          color: Tint.panel,
+          ink: Tint.text,
+          onTap: () => setState(() => Store.setMuted(!Sfx.muted)),
+        ),
+        _exit,
+        const SizedBox(height: 18),
+        Legend(specialInfo.keys),
+      ];
+
+  List<Widget> _endCard() {
+    final g = _g;
+    final stats = '${g.pieces} pezzi, ${g.lines} righe, ${g.crates} casse, '
+        '${(g.time / 1000).round()} secondi.';
+    if (_versus) {
+      final f = _foe!.game;
+      final why = _won
+          ? (g.status == Status.win
+              ? 'Sei arrivato sul fondale per primo.'
+              : 'La tua avversaria non ce l’ha fatta.')
+          : (f.status == Status.win
+              ? 'L’altra palombara è arrivata prima.'
+              : _why(g.cause).$2);
+      return [
+        Text(_won ? 'Hai vinto' : 'Hai perso', style: titleStyle),
+        const SizedBox(height: 10),
+        Text('$why\n$stats', style: bodyStyle),
+        const SizedBox(height: 16),
+        BigButton('Rivincita', onTap: () => _again(0)),
+        _exit,
+      ];
+    }
+    if (_won) {
+      final last = _level == levels.length - 1;
+      return [
+        Text(last ? 'Abissi conquistati' : 'Fondale raggiunto',
+            style: titleStyle),
+        const SizedBox(height: 10),
+        Text(stats, style: bodyStyle),
+        const SizedBox(height: 16),
+        BigButton(last ? 'Rigioca il 10' : 'Livello ${_level + 2}',
+            onTap: () => _again(last ? _level : _level + 1)),
+        _exit,
+      ];
+    }
+    final (title, text) = _why(g.cause);
+    return [
+      Text(title, style: titleStyle),
+      const SizedBox(height: 10),
+      Text(text, style: bodyStyle),
+      const SizedBox(height: 16),
+      if (g.cause != Cause.air && g.canUndo) ...[
+        BigButton('Annulla l’ultimo pezzo (${g.undos})',
+            color: Tint.brass, ink: Tint.onBrass, onTap: _undo),
+        const SizedBox(height: 10),
+      ],
+      BigButton('Riprova', onTap: () => _again(_level)),
+      _exit,
+    ];
+  }
+
+  static (String, String) _why(Cause c) => switch (c) {
+        Cause.ice => (
+            'Presa dal ghiaccio',
+            'Il ghiaccio l’ha raggiunta. Due righe in un colpo solo lo fanno risalire.'
+          ),
+        Cause.air => (
+            'Ossigeno finito',
+            'Una cassa d’aria vale quanto quattro righe insieme.'
+          ),
+        _ => (
+            'Pozzo ostruito',
+            'Le macerie sono arrivate fino al ghiaccio e non c’era posto per un altro pezzo.'
+          ),
+      };
+}
+
+/// Trascina per spostare, tocca per ruotare, scorri in basso per far cadere.
+class _Gestures extends StatefulWidget {
+  const _Gestures({
+    required this.onLeft,
+    required this.onRight,
+    required this.onSoft,
+    required this.onRotate,
+    required this.onDrop,
+    required this.pieceNumber,
+    required this.child,
+  });
+  final VoidCallback onLeft, onRight, onSoft, onRotate, onDrop;
+  final int Function() pieceNumber;
+  final Widget child;
+
+  @override
+  State<_Gestures> createState() => _GesturesState();
+}
+
+class _GesturesState extends State<_Gestures> {
+  static const _unit = 24.0;
+  int? _pointer;
+  Offset _from = Offset.zero;
+  Offset _at = Offset.zero;
+  Duration _since = Duration.zero;
+  bool _moved = false;
+  int _piece = 0;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) {
+          if (_pointer != null) return;
+          _pointer = e.pointer;
+          _from = _at = e.position;
+          _since = e.timeStamp;
+          _moved = false;
+          _piece = widget.pieceNumber();
+        },
+        onPointerMove: (e) {
+          if (e.pointer != _pointer || _piece != widget.pieceNumber()) return;
+          while ((e.position.dx - _at.dx).abs() >= _unit) {
+            final d = (e.position.dx - _at.dx).sign;
+            _at = _at.translate(d * _unit, 0);
+            _moved = true;
+            d < 0 ? widget.onLeft() : widget.onRight();
+          }
+          if ((e.timeStamp - _since).inMilliseconds > 200) {
+            while (e.position.dy - _at.dy >= _unit) {
+              _at = _at.translate(0, _unit);
+              _moved = true;
+              widget.onSoft();
+            }
+          }
+        },
+        onPointerUp: (e) {
+          if (e.pointer != _pointer) return;
+          _pointer = null;
+          if (_piece != widget.pieceNumber()) return;
+          final d = e.position - _from;
+          final ms = (e.timeStamp - _since).inMilliseconds;
+          if (d.dy > 45 && d.dy > d.dx.abs() * 1.5 && ms <= 260) {
+            widget.onDrop();
+          } else if (!_moved && d.distance < 14 && ms < 350) {
+            widget.onRotate();
+          }
+        },
+        onPointerCancel: (e) {
+          if (e.pointer == _pointer) _pointer = null;
+        },
+        child: widget.child,
+      );
+}
+
+/// Risponde appena toccato; sinistra e destra si ripetono tenendo premuto.
+class _PadButton extends StatefulWidget {
+  const _PadButton({
+    required this.icon,
+    required this.onPress,
+    this.label,
+    this.name,
+    this.repeat = false,
+    this.color = Tint.panel,
+    this.ink = Tint.text,
+  });
+  final IconData icon;
+  final VoidCallback onPress;
+  final String? label;
+  final String? name;
+  final bool repeat;
+  final Color color;
+  final Color ink;
+
+  @override
+  State<_PadButton> createState() => _PadButtonState();
+}
+
+class _PadButtonState extends State<_PadButton> {
+  Timer? _timer;
+  bool _down = false;
+
+  void _press() {
+    setState(() => _down = true);
+    widget.onPress();
+    if (!widget.repeat) return;
+    _timer = Timer(const Duration(milliseconds: 220), () {
+      _timer = Timer.periodic(
+          const Duration(milliseconds: 65), (_) => widget.onPress());
+    });
+  }
+
+  void _release() {
+    _timer?.cancel();
+    if (mounted) setState(() => _down = false);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: widget.name ?? widget.label,
+        excludeSemantics: true,
+        onTap: widget.onPress,
+        child: Listener(
+          onPointerDown: (_) => _press(),
+          onPointerUp: (_) => _release(),
+          onPointerCancel: (_) => _release(),
+          child: Opacity(
+            opacity: _down ? .7 : 1,
+            child: Container(
+              height: 58,
+              decoration: BoxDecoration(
+                color: widget.color,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(widget.icon,
+                      size: widget.label == null ? 36 : 28, color: widget.ink),
+                  if (widget.label != null)
+                    Text(
+                      widget.label!,
+                      style: TextStyle(
+                        height: 1,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: widget.ink,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}

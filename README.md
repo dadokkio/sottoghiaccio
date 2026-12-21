@@ -1,0 +1,33 @@
+# Sottoghiaccio
+
+Puzzle di blocchi per Android. Una palombara cammina da sola tra le macerie: aprile la strada fino al fondale prima che il ghiaccio la raggiunga o che finisca l'ossigeno.
+
+## Installarlo sul telefono
+
+A ogni push su `main`, GitHub compila l'app e mette `sottoghiaccio.apk` nella release **prova**. Aprila dal telefono, scarica l'APK e consenti l'installazione dal browser.
+
+## Compilarlo sul computer
+
+```bash
+./tool/android.sh      # solo la prima volta: genera android/
+flutter run
+flutter test
+```
+
+La cartella `android/` non è nel repo: la genera lo script con la versione di Flutter installata.
+
+## Com'è fatto
+
+- `lib/core/`: regole, livelli e IA, senza dipendenze da Flutter
+- `lib/ui/`: schermate e disegni
+- `assets/sounds/`: suoni generati, nessun file di terzi
+- `docs/prototipo.html`: il prototipo web da cui è partito
+
+I livelli stanno in `lib/core/levels.dart`: `#` roccia, `v` vetro, `a` cassa d'aria, `i` cassa calda, `p` piccone, `b` bolla, `c` corallo.
+
+## Da fare
+
+- [ ] Discesa roguelike: livelli casuali e un potenziamento a scelta tra tre
+- [ ] Versus tra due telefoni
+- [ ] Icona dell'app
+- [ ] Prima del Play Store: pezzi diversi dai sette classici, chiave di firma propria
