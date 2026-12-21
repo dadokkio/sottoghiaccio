@@ -463,46 +463,91 @@ class _GameScreenState extends State<GameScreen>
         ),
       );
 
+  void _holdPiece() => _do(_g.hold, 'rotate');
+
+  /// Comandi in stile console: croce a sinistra, due bottoni tondi a destra.
   Widget _pad() {
-    final keys = <Widget>[
-          Expanded(
-            flex: 10,
-            child: _PadButton(
-                icon: Icons.chevron_left,
-                name: tr('Sinistra', 'Left'),
-                onPress: _left,
-                repeat: true),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 10,
-            child: _PadButton(
-                icon: Icons.chevron_right,
-                name: tr('Destra', 'Right'),
-                onPress: _right,
-                repeat: true),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 14,
-            child: _PadButton(
-                icon: Icons.rotate_right, label: tr('Ruota', 'Rotate'), onPress: _rotate),
-          ),
-          // Staccato, per non premerlo al posto di Ruota.
-          const SizedBox(width: 24),
-          Expanded(
-            flex: 10,
-            child: _PadButton(
-              icon: Icons.vertical_align_bottom,
-              label: tr('Cala', 'Drop'),
-              onPress: _drop,
-              color: Tint.coral,
-              ink: Tint.onCoral,
-            ),
-          ),
-    ];
-    return Row(children: Store.leftHanded ? keys.reversed.toList() : keys);
+    final sides = [_dpad(), _buttons()];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: Store.leftHanded ? sides.reversed.toList() : sides,
+    );
   }
+
+  Widget _dpad() {
+    const a = 44.0;
+    Widget arm(double left, double top, IconData icon, String name,
+            VoidCallback f, {bool repeat = false}) =>
+        Positioned(
+          left: left,
+          top: top,
+          child: _PadButton(
+              icon: icon,
+              name: name,
+              onPress: f,
+              repeat: repeat,
+              size: const Size(a, a)),
+        );
+    return SizedBox(
+      width: a * 3,
+      height: a * 3,
+      child: Stack(
+        children: [
+          Positioned(
+            left: a - 2,
+            top: a - 2,
+            child: Container(
+                width: a + 4, height: a + 4, color: Tint.panel),
+          ),
+          arm(a, 0, Icons.keyboard_arrow_up, tr('Riserva', 'Hold'),
+              _holdPiece),
+          arm(0, a, Icons.keyboard_arrow_left, tr('Sinistra', 'Left'), _left,
+              repeat: true),
+          arm(a * 2, a, Icons.keyboard_arrow_right, tr('Destra', 'Right'),
+              _right,
+              repeat: true),
+          arm(a, a * 2, Icons.keyboard_arrow_down, tr('Scendi', 'Down'),
+              _soft,
+              repeat: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buttons() => SizedBox(
+        width: 156,
+        height: a3,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: _PadButton(
+                icon: Icons.vertical_align_bottom,
+                caption: tr('Cala', 'Drop'),
+                onPress: _drop,
+                round: true,
+                color: Tint.coral,
+                ink: Tint.onCoral,
+              ),
+            ),
+            Positioned(
+              right: 0,
+              top: 0,
+              child: _PadButton(
+                icon: Icons.rotate_right,
+                caption: tr('Ruota', 'Rotate'),
+                onPress: _rotate,
+                round: true,
+                color: Tint.air,
+                ink: Tint.deep,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  static const a3 = 132.0;
 
   // ---- schermate sopra il gioco ----
 
@@ -805,22 +850,28 @@ class _GesturesState extends State<_Gestures> {
       );
 }
 
-/// Risponde appena toccato; sinistra e destra si ripetono tenendo premuto.
+/// Risponde appena toccato; le frecce si ripetono tenendo premuto.
 class _PadButton extends StatefulWidget {
   const _PadButton({
     required this.icon,
     required this.onPress,
-    this.label,
+    this.caption,
     this.name,
     this.repeat = false,
+    this.round = false,
+    this.size = const Size(64, 64),
     this.color = Tint.panel,
     this.ink = Tint.text,
   });
   final IconData icon;
   final VoidCallback onPress;
-  final String? label;
+
+  /// Scritta sotto un bottone tondo.
+  final String? caption;
   final String? name;
   final bool repeat;
+  final bool round;
+  final Size size;
   final Color color;
   final Color ink;
 
@@ -854,42 +905,55 @@ class _PadButtonState extends State<_PadButton> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: widget.name ?? widget.label,
-        excludeSemantics: true,
-        onTap: widget.onPress,
-        child: Listener(
-          onPointerDown: (_) => _press(),
-          onPointerUp: (_) => _release(),
-          onPointerCancel: (_) => _release(),
-          child: Opacity(
-            opacity: _down ? .7 : 1,
-            child: Container(
-              height: 58,
-              decoration: BoxDecoration(
-                color: widget.color,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+  Widget build(BuildContext context) {
+    final face = AnimatedScale(
+      scale: _down ? .92 : 1,
+      duration: const Duration(milliseconds: 60),
+      child: Container(
+        width: widget.size.width,
+        height: widget.size.height,
+        decoration: BoxDecoration(
+          color: widget.color,
+          shape: widget.round ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: widget.round ? null : BorderRadius.circular(8),
+          boxShadow: _down
+              ? null
+              : const [
+                  BoxShadow(
+                      color: Color(0x66000000),
+                      offset: Offset(0, 3),
+                      blurRadius: 0),
+                ],
+        ),
+        child: Icon(widget.icon,
+            size: widget.round ? 30 : 32, color: widget.ink),
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: widget.name ?? widget.caption,
+      excludeSemantics: true,
+      onTap: widget.onPress,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => _press(),
+        onPointerUp: (_) => _release(),
+        onPointerCancel: (_) => _release(),
+        child: widget.caption == null
+            ? face
+            : Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(widget.icon,
-                      size: widget.label == null ? 36 : 28, color: widget.ink),
-                  if (widget.label != null)
-                    Text(
-                      widget.label!,
-                      style: TextStyle(
-                        height: 1,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: widget.ink,
-                      ),
-                    ),
+                  face,
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.caption!,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w800),
+                  ),
                 ],
               ),
-            ),
-          ),
-        ),
-      );
+      ),
+    );
+  }
 }
