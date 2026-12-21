@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../core/bot.dart';
@@ -10,6 +12,8 @@ import 'settings_screen.dart';
 import 'specials_screen.dart';
 import 'style.dart';
 
+enum Mode { adventure, descent, versus }
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -18,11 +22,24 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  Mode _mode = Mode.values[Store.mode.clamp(0, Mode.values.length - 1)];
+
   Future<void> _open(Widget screen) async {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => screen));
     if (mounted) setState(() {});
   }
+
+  void _pick(Mode m) {
+    Store.setMode(m.index);
+    setState(() => _mode = m);
+  }
+
+  static String _name(Mode m) => switch (m) {
+        Mode.adventure => tr('Avventura', 'Adventure'),
+        Mode.descent => tr('Discesa', 'Descent'),
+        Mode.versus => tr('Sfida', 'Versus'),
+      };
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -30,80 +47,58 @@ class _HomeScreenState extends State<HomeScreen> {
           child: SafeArea(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
+                constraints: const BoxConstraints(maxWidth: 460),
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
                     const SizedBox(
-                        height: 130, child: CustomPaint(painter: _Hero())),
+                        height: 110, child: CustomPaint(painter: _Hero())),
                     const Text('Sottoghiaccio', style: titleStyle),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
-                      tr('Porta la palombara sul fondale prima che il ghiaccio la raggiunga.', 'Get the diver to the sea floor before the ice reaches her.'),
+                      tr('Porta la palombara sul fondale prima che il ghiaccio la raggiunga.',
+                          'Get the diver to the sea floor before the ice reaches her.'),
                       style: bodyStyle,
                     ),
-                    const SizedBox(height: 18),
-                    BigButton(tr('Livello ${Store.best + 1}', 'Level ${Store.best + 1}'),
-                        onTap: () => _open(GameScreen(level: Store.best))),
-                    const SizedBox(height: 14),
-                    GridView.count(
-                      crossAxisCount: 5,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 1.3,
+                    const SizedBox(height: 20),
+                    Row(
                       children: [
-                        for (var i = 0; i < levels.length; i++)
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              backgroundColor:
-                                  i <= Store.best ? Tint.panel : Tint.deep,
-                              foregroundColor:
-                                  i <= Store.best ? Tint.text : Tint.soft,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12)),
+                        for (final m in Mode.values) ...[
+                          if (m != Mode.adventure) const SizedBox(width: 10),
+                          Expanded(
+                            child: _ModeTile(
+                              name: _name(m),
+                              mode: m,
+                              selected: m == _mode,
+                              onTap: () => _pick(m),
                             ),
-                            onPressed: () => _open(GameScreen(level: i)),
-                            child: Text('${i + 1}'),
                           ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 26),
-                    Text(tr('Discesa', 'Descent'),
-                        style: TextStyle(
-                            fontSize: 22, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 4),
-                    Text(
-                      tr('Piani sempre nuovi e sempre più profondi. Ogni tre piani scegli un potenziamento; se perdi ricominci da capo.', 'New floors, ever deeper. Every three floors you pick an upgrade; lose and you start over.') +
-                      '${Store.bestDepth > 0 ? tr(' Record: ${Store.bestDepth} piani.', ' Best: ${Store.bestDepth} floors.') : ''}',
-                      style: bodyStyle,
-                    ),
-                    const SizedBox(height: 10),
-                    BigButton(tr('Inizia la discesa', 'Start the descent'),
-                        onTap: () => _open(const GameScreen(descent: true))),
-                    const SizedBox(height: 26),
-                    Text(tr('Sfida l’IA', 'Versus AI'),
-                        style: TextStyle(
-                            fontSize: 22, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 4),
-                    Text(
-                      tr('Stesso campo, stessi pezzi: vince chi tocca il fondale per primo. Due o più righe insieme mandano righe di roccia sul fondo dell’avversaria.', 'Same board, same pieces: first to touch the sea floor wins. Clearing two or more lines at once sends rock rows under your rival.'),
-                      style: bodyStyle,
-                    ),
-                    const SizedBox(height: 10),
-                    for (final s in Skill.values)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: BigButton(
-                          s.label,
-                          color: Tint.brass,
-                          ink: Tint.onBrass,
-                          onTap: () => _open(GameScreen(rival: s)),
+                    Container(
+                      margin: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Tint.deep,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Tint.coral, width: 2),
+                      ),
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 200),
+                        alignment: Alignment.topCenter,
+                        child: Column(
+                          key: ValueKey(_mode),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: switch (_mode) {
+                            Mode.adventure => _adventure(),
+                            Mode.descent => _descent(),
+                            Mode.versus => _versus(),
+                          },
                         ),
                       ),
-                    const SizedBox(height: 16),
+                    ),
+                    const SizedBox(height: 22),
                     Row(
                       children: [
                         Expanded(
@@ -132,6 +127,192 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
+
+  List<Widget> _adventure() => [
+        Text(
+          tr('Dieci livelli fatti a mano. Ognuno presenta un blocco speciale nuovo.',
+              'Ten handmade levels. Each one introduces a new special block.'),
+          style: bodyStyle,
+        ),
+        const SizedBox(height: 14),
+        BigButton(
+          tr('Gioca il livello ${Store.best + 1}',
+              'Play level ${Store.best + 1}'),
+          onTap: () => _open(GameScreen(level: Store.best)),
+        ),
+        const SizedBox(height: 14),
+        Text(tr('Oppure scegli un livello', 'Or pick a level'),
+            style: const TextStyle(color: Tint.soft)),
+        const SizedBox(height: 8),
+        GridView.count(
+          crossAxisCount: 5,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.25,
+          children: [
+            for (var i = 0; i < levels.length; i++)
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  backgroundColor: i <= Store.best ? Tint.panel : Tint.sea,
+                  foregroundColor: i <= Store.best ? Tint.text : Tint.soft,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _open(GameScreen(level: i)),
+                child: Text('${i + 1}'),
+              ),
+          ],
+        ),
+      ];
+
+  List<Widget> _descent() => [
+        Text(
+          tr('Piani sempre nuovi e sempre più profondi. Ogni tre piani scegli un potenziamento. Se perdi, ricominci da capo.',
+              'New floors, ever deeper. Every three floors you pick an upgrade. Lose and you start over.'),
+          style: bodyStyle,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          Store.bestDepth > 0
+              ? tr('Record: ${Store.bestDepth} piani', 'Best: ${Store.bestDepth} floors')
+              : tr('Nessun record ancora', 'No record yet'),
+          style: const TextStyle(
+              color: Tint.brass, fontSize: 18, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 14),
+        BigButton(tr('Inizia la discesa', 'Start the descent'),
+            onTap: () => _open(const GameScreen(descent: true))),
+      ];
+
+  List<Widget> _versus() => [
+        Text(
+          tr('Contro l’IA, stesso campo e stessi pezzi: vince chi tocca il fondale per primo. Due o più righe insieme mandano righe di roccia sul fondo dell’avversaria.',
+              'Against the AI, same board and same pieces: first to the sea floor wins. Two or more lines at once send rock rows under your rival.'),
+          style: bodyStyle,
+        ),
+        const SizedBox(height: 14),
+        for (final s in Skill.values)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: BigButton(
+              s.label,
+              color: Tint.brass,
+              ink: Tint.onBrass,
+              onTap: () => _open(GameScreen(rival: s)),
+            ),
+          ),
+      ];
+}
+
+class _ModeTile extends StatelessWidget {
+  const _ModeTile({
+    required this.name,
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+  final String name;
+  final Mode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          color: selected ? Tint.coral : Tint.panel,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 112,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CustomPaint(
+                      size: const Size(64, 56), painter: _ModeIcon(mode)),
+                  const SizedBox(height: 8),
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: selected ? Tint.onCoral : Tint.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _ModeIcon extends CustomPainter {
+  const _ModeIcon(this.mode);
+  final Mode mode;
+
+  @override
+  void paint(Canvas c, Size size) {
+    const s = 14.0;
+    switch (mode) {
+      case Mode.adventure:
+        for (var x = 0; x < 4; x++) {
+          Art.cell(c, Offset(4 + x * s, size.height - s), s,
+              x == 2 ? Cell.air : Cell.rock, x);
+        }
+        c.save();
+        c.translate(14, size.height - s - 30);
+        Art.diver(c, 30, 0, 0, 1, 0, idle: true);
+        c.restore();
+      case Mode.descent:
+        for (var r = 0; r < 3; r++) {
+          for (var x = 0; x < 4 - r; x++) {
+            Art.cell(c, Offset(4 + (r + x) * s, 14 + r * s), s,
+                Cell.rock, x + r);
+          }
+        }
+        final arrow = Paint()
+          ..color = Tint.brass
+          ..strokeWidth = 4
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
+        c.drawLine(const Offset(10, 4), const Offset(10, 40), arrow);
+        c.drawPath(
+            Path()
+              ..moveTo(3, 32)
+              ..lineTo(10, 41)
+              ..lineTo(17, 32),
+            arrow);
+      case Mode.versus:
+        for (final ox in const [2.0, 36.0]) {
+          c.drawRRect(
+            RRect.fromRectAndRadius(
+                Rect.fromLTWH(ox, 2, 26, size.height - 4),
+                const Radius.circular(6)),
+            Paint()..color = Tint.deep,
+          );
+          for (var x = 0; x < 2; x++) {
+            Art.cell(c, Offset(ox + x * 13, size.height - 17), 13,
+                Cell.rock, x);
+          }
+          c.save();
+          c.translate(ox + 2, size.height - 17 - 22);
+          Art.diver(c, 22, 0, 0, ox < 10 ? 1 : -1, 0, idle: true);
+          c.restore();
+        }
+        c.drawRect(Rect.fromLTWH(0, 2, size.width, 6),
+            Paint()..color = Tint.ice);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ModeIcon old) => old.mode != mode;
 }
 
 class _Hero extends CustomPainter {
@@ -139,25 +320,26 @@ class _Hero extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ice = Path()..addRect(Rect.fromLTWH(0, 0, size.width, 16));
+    final ice = Path()..addRect(Rect.fromLTWH(0, 0, size.width, 14));
     for (var i = 0; i < 12; i++) {
       final a = size.width / 12 * i;
       ice
-        ..moveTo(a, 15)
-        ..lineTo(a + size.width / 24, i.isEven ? 38 : 28)
-        ..lineTo(a + size.width / 12, 15)
+        ..moveTo(a, 13)
+        ..lineTo(a + size.width / 24, i.isEven ? 34 : 25)
+        ..lineTo(a + size.width / 12, 13)
         ..close();
     }
     canvas.drawPath(ice, Paint()..color = Tint.ice);
-    const s = 44.0;
     final y = size.height - 26;
     for (var x = 0; x * 26 < size.width; x++) {
       Art.cell(canvas, Offset(x * 26, y), 26,
           x == 5 ? Cell.glass : (x == 9 ? Cell.air : Cell.rock), x);
     }
+    final chest = min(size.width - 40, 26.0 * 11.5);
+    Art.chest(canvas, Offset(chest, y), 40, 28, 0);
     canvas.save();
-    canvas.translate(26, y - s);
-    Art.diver(canvas, s, 0, 0, 1, 0, idle: true);
+    canvas.translate(26, y - 44);
+    Art.diver(canvas, 44, 0, 0, 1, 0, idle: true);
     canvas.restore();
   }
 

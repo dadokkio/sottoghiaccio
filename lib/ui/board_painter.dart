@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core/game.dart';
+import '../i18n.dart';
 import '../store.dart';
 import 'art.dart';
 import 'style.dart';
@@ -23,10 +24,15 @@ class BoardView {
   double dy = 0;
   List<Flash> flashes = [];
 
+  /// Inizio della scena finale (tempo di `clock`), null se non c'è.
+  double? outroAt;
+  bool outroWin = false;
+
   void snap() {
     dx = game.diver.x.toDouble();
     dy = game.diver.y.toDouble();
     flashes = [];
+    outroAt = null;
   }
 
   void advance(double ms) {
@@ -110,6 +116,7 @@ class BoardPainter extends CustomPainter {
     _walker(canvas, g, s, t, h);
     _ice(canvas, g, s, w);
     if (!small) _flashes(canvas, g, s, w, t);
+    if (!small) _outro(canvas, g, s, w, h, t);
     canvas.restore();
   }
 
@@ -242,6 +249,95 @@ class BoardPainter extends CustomPainter {
         1 - k,
       );
     }
+  }
+
+  /// Vittoria: la palombara raggiunge il forziere e lo apre.
+  void _outro(Canvas canvas, Game g, double s, double w, double h, double t) {
+    final at = view.outroAt;
+    if (at == null || !view.outroWin) return;
+    final k = t - at;
+    final fade = (k / 700).clamp(0.0, 1.0);
+    final area = Rect.fromLTWH(0, 0, w, h);
+    canvas.saveLayer(area, Paint()..color = Color.fromRGBO(0, 0, 0, fade));
+    canvas.drawRect(
+      area,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF0B4E58), Color(0xFF021820)],
+        ).createShader(area),
+    );
+    // raggi di luce dall'alto
+    final ray = Paint()..color = const Color(0x14EAFAF8);
+    for (final (x, spread) in const [(.2, .1), (.5, .16), (.8, .09)]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * (x - .04), 0)
+          ..lineTo(w * (x + .04), 0)
+          ..lineTo(w * (x + spread), h)
+          ..lineTo(w * (x - spread), h)
+          ..close(),
+        ray,
+      );
+    }
+    // sabbia
+    final floor = h - s * 2.4;
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, floor + s * .3)
+        ..quadraticBezierTo(w * .5, floor - s * .4, w, floor + s * .2)
+        ..lineTo(w, h)
+        ..lineTo(0, h)
+        ..close(),
+      Paint()..color = const Color(0xFFB8955A),
+    );
+    final base = floor + s * .15;
+    final cw = s * 2.6, ch = s * 1.7, cx = w * .66;
+    final open = Curves.easeOutBack
+        .transform(((k - 2000) / 650).clamp(0.0, 1.0))
+        .clamp(0.0, 1.2);
+    if (open > 0) {
+      final glow = Rect.fromCircle(
+          center: Offset(cx, base - ch * .7), radius: cw * 1.4 * open);
+      canvas.drawCircle(
+        glow.center,
+        glow.width / 2,
+        Paint()
+          ..shader = const RadialGradient(
+                  colors: [Color(0x99FFE08A), Color(0x00FFE08A)])
+              .createShader(glow),
+      );
+    }
+    Art.chest(canvas, Offset(cx, base), cw, ch, open.clamp(0.0, 1.0));
+    // perle e monete
+    final n = min(20, 6 + g.crates * 3);
+    for (var i = 0; i < n; i++) {
+      final u = ((k - 2300 - i * 85) / 1500).clamp(0.0, 1.0);
+      if (u <= 0 || u >= 1) continue;
+      final x = cx + sin(i * 2.3) * cw * .55 * u;
+      final y = base - ch * .7 - u * h * .42 - sin(u * pi) * s * .5;
+      final pearl = i.isEven;
+      canvas.drawCircle(
+        Offset(x, y),
+        s * (pearl ? .17 : .14),
+        Paint()
+          ..color = (pearl ? const Color(0xFFF4FEFF) : Tint.brass)
+              .withAlpha((255 * (1 - u * .7)).round()),
+      );
+    }
+    // la palombara cammina fino al forziere
+    final walk = Curves.easeInOut.transform(((k - 600) / 1400).clamp(0.0, 1.0));
+    final big = s * 1.7;
+    final px = s * .9 + (cx - cw / 2 - s * 1.2 - s * .9) * walk;
+    Art.diver(canvas, big, px / big - .5, base / big - 1, 1, t,
+        idle: walk == 0 || walk == 1);
+    final tx = ((k - 2700) / 500).clamp(0.0, 1.0);
+    if (tx > 0) {
+      Art.label(canvas, tr('Tesoro!', 'Treasure!'), Offset(w / 2, h * .26),
+          s * 1.3, Tint.brass, tx);
+    }
+    canvas.restore();
   }
 
   @override

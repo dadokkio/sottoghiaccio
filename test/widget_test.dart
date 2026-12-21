@@ -12,6 +12,12 @@ void main() {
       addTearDown(t.view.reset);
       await t.pumpWidget(const SottoghiaccioApp());
       expect(find.text('Sottoghiaccio'), findsOneWidget);
+      await t.tap(find.text('Discesa'));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Inizia la discesa'), findsOneWidget);
+      await t.tap(find.text('Sfida'));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Spietata'), findsOneWidget);
 
       await t.pumpWidget(const MaterialApp(home: GameScreen(level: 6)));
       await t.pump(const Duration(milliseconds: 400));

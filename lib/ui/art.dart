@@ -168,6 +168,51 @@ abstract final class Art {
     c.restore();
   }
 
+  /// Forziere. `base` è il centro del lato inferiore, `open` va da 0 a 1.
+  static void chest(Canvas c, Offset base, double w, double h, double open) {
+    final bodyH = h * .6, lidH = h * .4;
+    final body = Rect.fromLTWH(base.dx - w / 2, base.dy - bodyH, w, bodyH);
+    // ombra
+    c.drawOval(
+        Rect.fromCenter(center: base, width: w * 1.25, height: h * .18),
+        Paint()..color = const Color(0x55000000));
+    if (open > 0) {
+      // monete dentro
+      c.drawOval(
+        Rect.fromCenter(
+            center: Offset(base.dx, body.top),
+            width: w * .86,
+            height: h * .22 * open),
+        Paint()..color = Tint.brass,
+      );
+    }
+    _box(c, const Color(0xFF5A3410), body.left, body.top, w, bodyH, w * .06);
+    _box(c, const Color(0xFF8A561A), body.left + w * .04, body.top + bodyH * .1,
+        w * .92, bodyH * .8, w * .04);
+    for (final u in const [.16, .76]) {
+      _box(c, Tint.brass, body.left + w * u, body.top, w * .08, bodyH, 2);
+    }
+    _box(c, Tint.brass, base.dx - w * .07, body.top + bodyH * .12, w * .14,
+        bodyH * .34, w * .03);
+    _dot(c, const Color(0xFF3A2700), Offset(base.dx, body.top + bodyH * .26),
+        1, 0, 0, w * .025);
+    // coperchio: si alza e si inclina all'indietro
+    final lift = open * h * .32;
+    final lh = lidH * (1 - .6 * open);
+    final top = body.top - lift - lh;
+    final lid = Path()
+      ..moveTo(body.left - w * .02, body.top - lift)
+      ..lineTo(body.left - w * .02, top + lh * .45)
+      ..quadraticBezierTo(base.dx, top - lh * .45, body.right + w * .02,
+          top + lh * .45)
+      ..lineTo(body.right + w * .02, body.top - lift)
+      ..close();
+    c.drawPath(lid, Paint()..color = const Color(0xFF6B4214));
+    for (final u in const [.16, .76]) {
+      _box(c, Tint.brass, body.left + w * u, top, w * .08, lh + 1, 2);
+    }
+  }
+
   static void label(Canvas c, String text, Offset center, double size,
       Color color, double opacity) {
     TextPainter build(Paint? stroke) => TextPainter(

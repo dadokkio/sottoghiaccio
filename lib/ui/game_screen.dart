@@ -18,7 +18,7 @@ import 'board_painter.dart';
 import 'legend.dart';
 import 'style.dart';
 
-enum _Veil { none, intro, pause, end }
+enum _Veil { none, intro, pause, outro, end }
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, this.level = 0, this.rival, this.descent = false});
@@ -47,6 +47,7 @@ class _GameScreenState extends State<GameScreen>
   _Veil _veil = _Veil.none;
   String _hudKey = '';
   double _alarm = 0;
+  int _outroBeat = 0;
   int _depth = 0;
   final Perks _perks = Perks();
   final Random _rnd = Random();
@@ -129,7 +130,19 @@ class _GameScreenState extends State<GameScreen>
           Sfx.play('low');
         }
       }
-      if (!_g.playing || !(foe?.game.playing ?? true)) _finish();
+      if (!_g.playing || !(foe?.game.playing ?? true)) _beginOutro();
+    } else if (_veil == _Veil.outro) {
+      final k = _me.clock - (_me.outroAt ?? _me.clock);
+      if (_me.outroWin && _outroBeat == 0 && k > 2000) {
+        _outroBeat = 1;
+        Sfx.play('crate');
+        _buzz(HapticFeedback.mediumImpact);
+      }
+      if (_me.outroWin && _outroBeat == 1 && k > 2400) {
+        _outroBeat = 2;
+        Sfx.play('win');
+      }
+      if (k > (_me.outroWin ? 4800 : 1300)) _finish();
     }
     _me.advance(ms);
     _foe?.advance(ms);
@@ -176,9 +189,20 @@ class _GameScreenState extends State<GameScreen>
           (_g.playing && _foe!.game.status == Status.lose)
       : _g.status == Status.win;
 
+  void _beginOutro() {
+    _me.outroAt = _me.clock;
+    _me.outroWin = _won;
+    _outroBeat = 0;
+    if (!_won) {
+      Sfx.play('lose');
+      _buzz(HapticFeedback.heavyImpact);
+    }
+    setState(() => _veil = _Veil.outro);
+  }
+
   void _finish() {
+    if (_veil != _Veil.outro) return;
     if (_won) {
-      Sfx.play('win');
       if (_descent) {
         _depth++;
         Store.reachedDepth(_depth);
@@ -186,9 +210,6 @@ class _GameScreenState extends State<GameScreen>
       } else if (!_versus) {
         Store.reached(min(levels.length - 1, _level + 1));
       }
-    } else {
-      Sfx.play('lose');
-      _buzz(HapticFeedback.heavyImpact);
     }
     setState(() => _veil = _Veil.end);
   }
@@ -252,7 +273,10 @@ class _GameScreenState extends State<GameScreen>
                       ],
                     ),
                   ),
-                  if (_veil != _Veil.none) Positioned.fill(child: _overlay()),
+                  if (_veil == _Veil.outro)
+                    Positioned.fill(child: _skip())
+                  else if (_veil != _Veil.none)
+                    Positioned.fill(child: _overlay()),
                 ],
               ),
             ),
@@ -495,10 +519,26 @@ class _GameScreenState extends State<GameScreen>
                   _Veil.intro => _introCard(),
                   _Veil.pause => _pauseCard(),
                   _Veil.end => _endCard(),
-                  _Veil.none => const [],
+                  _Veil.none || _Veil.outro => const [],
                 },
               ),
             ),
+          ),
+        ),
+      );
+
+  /// Durante la scena finale un tocco la salta.
+  Widget _skip() => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _finish,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 84),
+            child: _me.outroWin
+                ? Text(tr('Tocca per continuare', 'Tap to continue'),
+                    style: const TextStyle(color: Tint.soft))
+                : const SizedBox(),
           ),
         ),
       );

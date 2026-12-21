@@ -12,6 +12,7 @@ class Store {
   static int bestDepth = 0;
   static final Set<int> seen = {};
 
+  static int mode = 0;
   static bool haptics = true;
   static bool showPath = true;
   static bool leftHanded = false;
@@ -22,6 +23,7 @@ class Store {
     bestDepth = p.getInt('bestDepth') ?? 0;
     Sfx.muted = p.getBool('muted') ?? false;
     haptics = p.getBool('haptics') ?? true;
+    mode = p.getInt('mode') ?? 0;
     showPath = p.getBool('showPath') ?? true;
     leftHanded = p.getBool('leftHanded') ?? false;
     final device = PlatformDispatcher.instance.locale.languageCode;
@@ -45,6 +47,11 @@ class Store {
   static void setMuted(bool v) {
     Sfx.muted = v;
     _prefs?.setBool('muted', v);
+  }
+
+  static void setMode(int v) {
+    mode = v;
+    _prefs?.setInt('mode', v);
   }
 
   static void setHaptics(bool v) {
