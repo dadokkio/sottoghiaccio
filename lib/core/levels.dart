@@ -273,7 +273,7 @@ const List<Level> levels = [
       '#c####c#',
       '##v..v##',
       '#.####.#',
-      '###aa###',
+      '#.#aa###',
     ],
   ),
   Level(
@@ -292,8 +292,8 @@ const List<Level> levels = [
     ],
   ),
   Level(
-    ice: 3,
-    air: 66,
+    ice: 4,
+    air: 72,
     gravity: 450,
     falling: [3, 4, 6, 7, 8],
     map: [
@@ -316,9 +316,9 @@ const List<Level> levels = [
       '##.##.i#',
       '#bc##c##',
       '#v.##.v#',
-      '###aa###',
+      '#.#aa###',
       '#.####.#',
-      '##v##v##',
+      '##v.#v##',
     ],
   ),
   Level(
