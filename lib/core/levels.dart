@@ -249,7 +249,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 74,
+    air: 80,
     gravity: 480,
     falling: [3, 4, 6, 7, 8],
     map: [
@@ -277,8 +277,8 @@ const List<Level> levels = [
     ],
   ),
   Level(
-    ice: 4,
-    air: 68,
+    ice: 5,
+    air: 76,
     gravity: 460,
     falling: [3, 4, 6, 7, 8],
     map: [
@@ -322,8 +322,8 @@ const List<Level> levels = [
     ],
   ),
   Level(
-    ice: 3,
-    air: 62,
+    ice: 4,
+    air: 68,
     gravity: 410,
     falling: [3, 4, 6, 7, 8],
     map: [
