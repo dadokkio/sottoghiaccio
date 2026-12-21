@@ -34,11 +34,17 @@ void main() {
   test('ogni livello si può vincere', () {
     for (var l = 0; l < levels.length; l++) {
       var wins = 0;
+      final causes = <Cause, int>{};
       for (var seed = 0; seed < 40; seed++) {
-        if (play(l, seed).status == Status.win) wins++;
+        final g = play(l, seed);
+        if (g.status == Status.win) {
+          wins++;
+        } else {
+          causes[g.cause] = (causes[g.cause] ?? 0) + 1;
+        }
       }
       // ignore: avoid_print
-      print('livello ${l + 1}: $wins vittorie su 40');
+      print('livello ${l + 1}: $wins vittorie su 40, sconfitte $causes');
       expect(wins, greaterThan(10), reason: 'livello ${l + 1}');
     }
   });
