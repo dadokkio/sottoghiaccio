@@ -29,5 +29,5 @@ I livelli stanno in `lib/core/levels.dart`: `#` roccia, `v` vetro, `a` cassa d'a
 
 - [x] Discesa roguelike: piani generati e un potenziamento a scelta tra tre ogni tre piani
 - [ ] Versus tra due telefoni
-- [ ] Icona dell'app
+- [x] Icona dell’app (`tool/icon`, copiata da `tool/android.sh`)
 - [ ] Prima del Play Store: pezzi diversi dai sette classici, chiave di firma propria
