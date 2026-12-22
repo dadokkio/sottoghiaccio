@@ -10,6 +10,7 @@ import '../i18n.dart';
 import '../store.dart';
 import 'art.dart';
 import 'game_screen.dart';
+import 'editor_screen.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
 import 'specials_screen.dart';
@@ -127,6 +128,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           (tr('Guida', 'Guide'), const SpecialsScreen()),
                           (tr('Negozio', 'Shop'), const ShopScreen()),
                           (tr('Trofei', 'Trophies'), const TrophiesScreen()),
+                          (tr('Editor', 'Editor'), const MyLevelsScreen()),
+                          (tr('Tutorial', 'Tutorial'),
+                              const GameScreen(tutorial: true)),
                           (tr('Opzioni', 'Settings'), const SettingsScreen()),
                         ])
                           BigButton(label,
@@ -208,7 +212,9 @@ class _HomeScreenState extends State<HomeScreen> {
         BigButton(
           tr('Gioca il livello ${Store.best + 1}',
               'Play level ${Store.best + 1}'),
-          onTap: () => _open(GameScreen(level: Store.best)),
+          onTap: () => _open(Store.tutorialDone || Store.best > 0
+              ? GameScreen(level: Store.best)
+              : const GameScreen(tutorial: true)),
         ),
         const SizedBox(height: 14),
         Text(

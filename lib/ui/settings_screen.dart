@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../audio.dart';
 import '../i18n.dart';
+import '../music.dart';
 import '../store.dart';
 import 'style.dart';
 
@@ -80,6 +81,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           fontSize: 20, fontWeight: FontWeight.w900)),
                   _switch(tr('Suoni', 'Sound'), tr('Effetti sonori del gioco', 'Game sound effects'),
                       !Sfx.muted, (v) => Store.setMuted(!v)),
+                  _switch(tr('Musica', 'Music'),
+                      tr('Cambia con la profondità e si fa tesa quando il ghiaccio è vicino', 'Changes with depth and gets tense when the ice is close'),
+                      Music.enabled, Store.setMusic),
                   _switch(tr('Vibrazione', 'Vibration'),
                       tr('Quando posi un pezzo, fai righe o arriva un attacco', 'When a piece lands, lines clear or an attack arrives'),
                       Store.haptics, Store.setHaptics),

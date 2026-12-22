@@ -15,6 +15,7 @@ import '../core/game.dart';
 import '../core/levels.dart';
 import '../core/stars.dart';
 import '../i18n.dart';
+import '../music.dart';
 import '../store.dart';
 import '../trophies.dart';
 import 'art.dart';
@@ -31,11 +32,19 @@ class GameScreen extends StatefulWidget {
       this.level = 0,
       this.rival,
       this.descent = false,
-      this.daily = false});
+      this.daily = false,
+      this.custom,
+      this.tutorial = false});
   final int level;
 
   /// Sfida del giorno: un solo tentativo.
   final bool daily;
+
+  /// Livello fatto con l'editor.
+  final Level? custom;
+
+  /// Partita guidata per imparare i comandi.
+  final bool tutorial;
 
   /// Discesa a piani generati.
   final bool descent;
@@ -71,6 +80,40 @@ class _GameScreenState extends State<GameScreen>
 
   bool get _descent => widget.descent;
   bool get _daily => widget.daily;
+  bool get _tutorial => widget.tutorial;
+  bool get _adventure =>
+      !_versus && !_descent && !_daily && !_tutorial && widget.custom == null;
+
+  // Tutorial: un passo alla volta.
+  int _step = 0;
+  static const tutorialLevel = Level(
+    ice: 99,
+    air: 300,
+    gravity: 1100,
+    falling: [Cell.glass],
+    map: ['##....##', '###.####', '#.######'],
+  );
+  List<(String, String)> get _steps => [
+        ('move', tr('Sposta il pezzo con le frecce a sinistra.', 'Move the piece with the arrows on the left.')),
+        ('rotate', tr('Ruotalo con il bottone azzurro.', 'Rotate it with the blue button.')),
+        ('drop', tr('Fallo cadere con il bottone arancione.', 'Drop it with the orange button.')),
+        ('line', tr('Completa una riga: sparisce e apre la strada.', 'Complete a line: it vanishes and opens the way.')),
+        ('call', tr('Tocca Vieni qui, poi una colonna: la palombara ci va.', 'Tap Come here, then a column: the diver goes there.')),
+        ('win', tr('Ora portala sul fondale, in basso.', 'Now get her to the sea floor, at the bottom.')),
+      ];
+
+  void _tut(String event) {
+    if (!_tutorial || _step >= _steps.length) return;
+    if (_steps[_step].$1 != event) return;
+    setState(() => _step++);
+    Sfx.play('signal');
+  }
+
+  String get _track => _descent
+      ? (_depth >= 7 ? 'deep' : 'shallow')
+      : (_adventure && _level >= 10) || (widget.custom?.dark ?? false)
+          ? 'deep'
+          : 'shallow';
 
   // Risultato della partita appena finita.
   Stars? _stars;
@@ -89,11 +132,13 @@ class _GameScreenState extends State<GameScreen>
     WidgetsBinding.instance.addObserver(this);
     _start(_level);
     _ticker = createTicker(_tick)..start();
+    Music.start(_track);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Music.stop();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();
@@ -101,11 +146,24 @@ class _GameScreenState extends State<GameScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _pause();
+    if (state == AppLifecycleState.resumed) {
+      Music.resume();
+    } else {
+      _pause();
+      Music.pause();
+    }
   }
 
   void _start(int level) {
     final seed = Random().nextInt(1 << 30);
+    final custom = widget.custom;
+    if (_tutorial || custom != null) {
+      _step = 0;
+      _me = BoardView(Game.custom(custom ?? tutorialLevel,
+          seed: seed, undos: _tutorial ? 9 : 3));
+      _veil = _Veil.none;
+      return;
+    }
     _stars = null;
     _newStars = 0;
     _newTrophies = [];
@@ -181,6 +239,13 @@ class _GameScreenState extends State<GameScreen>
       }
       if (k > (_me.outroWin ? 5800 : 1300)) _finish();
     }
+    if (_veil == _Veil.none && _g.playing) {
+      final near = (3 - (_g.diver.y - _g.ice)) / 3;
+      final thin = (30 - _g.air) / 30;
+      Music.danger(max(near, thin));
+    } else {
+      Music.danger(0);
+    }
     _me.advance(ms);
     _foe?.advance(ms);
     _frame.value++;
@@ -199,6 +264,7 @@ class _GameScreenState extends State<GameScreen>
           Sfx.play('lock');
           _buzz(HapticFeedback.lightImpact);
         case FxKind.line:
+          _tut('line');
           Sfx.play(f.n > 1 ? 'lines' : 'line');
           _buzz(HapticFeedback.mediumImpact);
         case FxKind.lost:
@@ -253,6 +319,11 @@ class _GameScreenState extends State<GameScreen>
   /// Statistiche, stelle, sfida del giorno e trofei.
   void _record() {
     final g = _g;
+    // Tutorial e livelli fatti in casa non danno perle né trofei.
+    if (_tutorial || widget.custom != null) {
+      _pearlsWon = 0;
+      return;
+    }
     Store.addStat('games');
     Store.addStat('lines', g.lines);
     Store.addStat('crates', g.crates);
@@ -261,7 +332,7 @@ class _GameScreenState extends State<GameScreen>
     Store.addStat('pieces', g.pieces);
     if (_won) Store.addStat('wins');
     if (_versus && _won && widget.rival == Skill.fierce) Store.addStat('fierce');
-    if (!_versus && !_descent && !_daily) {
+    if (_adventure) {
       final st = _stars = Stars.of(g, parFor(_level));
       _newStars = Store.addStars(_level, st.mask);
     }
@@ -331,14 +402,27 @@ class _GameScreenState extends State<GameScreen>
     if (action()) Sfx.play(sound);
   }
 
-  void _left() => _do(() => _g.shift(-1), 'move');
-  void _right() => _do(() => _g.shift(1), 'move');
-  void _rotate() => _do(_g.rotate, 'rotate');
+  void _left() {
+    _do(() => _g.shift(-1), 'move');
+    _tut('move');
+  }
+
+  void _right() {
+    _do(() => _g.shift(1), 'move');
+    _tut('move');
+  }
+
+  void _rotate() {
+    _do(_g.rotate, 'rotate');
+    _tut('rotate');
+  }
+
   void _soft() => _do(_g.softDrop, 'move');
   void _drop() {
     // Un doppio tocco non deve far cadere anche il pezzo dopo.
     if (_veil != _Veil.none || _aiming || _g.time - _g.spawnedAt < 250) return;
     _g.drop();
+    _tut('drop');
   }
 
   @override
@@ -360,6 +444,7 @@ class _GameScreenState extends State<GameScreen>
                         const SizedBox(height: 6),
                         _airBar(),
                         const SizedBox(height: 8),
+                        if (_tutorial) _banner(),
                         Expanded(child: _field()),
                         const SizedBox(height: 10),
                         _pad(),
@@ -383,7 +468,11 @@ class _GameScreenState extends State<GameScreen>
             child: Text(
               _versus
                   ? tr('Sfida l’IA', 'Versus AI')
-                  : _daily
+                  : _tutorial
+                      ? tr('Tutorial', 'Tutorial')
+                      : widget.custom != null
+                          ? tr('Il tuo livello', 'Your level')
+                          : _daily
                       ? tr('Sfida del giorno', 'Daily challenge')
                       : _descent
                       ? tr('Piano ${_depth + 1}', 'Floor ${_depth + 1}')
@@ -434,6 +523,49 @@ class _GameScreenState extends State<GameScreen>
           ],
         ),
       );
+
+  Widget _banner() => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+            color: Tint.brass, borderRadius: BorderRadius.circular(12)),
+        child: Text(
+          _step < _steps.length
+              ? '${_step + 1}/${_steps.length} · ${_steps[_step].$2}'
+              : tr('Bravissima! Tutorial finito.', 'Well done! Tutorial finished.'),
+          style: const TextStyle(
+              color: Tint.onBrass, fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+      );
+
+  /// Fine del tutorial o di un livello dell'editor.
+  List<Widget> _simpleCard(String stats) {
+    if (_tutorial && _won) Store.finishTutorial();
+    return [
+      Text(
+          _won
+              ? (_tutorial ? tr('Pronta a immergerti', 'Ready to dive') : tr('Fondale raggiunto', 'Sea floor reached'))
+              : _why(_g.cause).$1,
+          style: titleStyle),
+      const SizedBox(height: 10),
+      Text(
+          _won
+              ? (_tutorial
+                  ? tr('Ora conosci tutti i comandi. Nella Guida trovi i blocchi speciali e le creature.', 'You know all the controls now. The Guide explains special blocks and creatures.')
+                  : stats)
+              : _why(_g.cause).$2,
+          style: bodyStyle),
+      const SizedBox(height: 16),
+      if (_tutorial && _won)
+        BigButton(tr('Gioca il livello 1', 'Play level 1'),
+            onTap: () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute<void>(builder: (_) => const GameScreen())))
+      else
+        BigButton(tr('Riprova', 'Try again'), onTap: () => _again(0)),
+      _exit,
+    ];
+  }
 
   Widget _field() => Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -568,7 +700,10 @@ class _GameScreenState extends State<GameScreen>
     if (!_aiming) return _rotate();
     _aiming = false;
     _me.aiming = false;
-    if (_g.signalCall(column)) Sfx.play('signal');
+    if (_g.signalCall(column)) {
+      Sfx.play('signal');
+      _tut('call');
+    }
     setState(() {});
   }
 
@@ -735,7 +870,7 @@ class _GameScreenState extends State<GameScreen>
           onTap: () => setState(() => Store.setMuted(!Sfx.muted)),
         ),
         _exit,
-        if (!_versus && !_descent && !_daily) ...[
+        if (_adventure) ...[
           const SizedBox(height: 18),
           Text(tr('Stelle di questo livello', 'Stars in this level'),
               style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -759,6 +894,7 @@ class _GameScreenState extends State<GameScreen>
             '${(g.time / 1000).round()} seconds.');
     if (_descent) return _descentCard(stats);
     if (_daily) return _dailyCard();
+    if (_tutorial || widget.custom != null) return _simpleCard(stats);
     if (_versus) {
       final f = _foe!.game;
       final why = _won

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio.dart';
 import 'i18n.dart';
+import 'music.dart';
 
 /// Progressi e impostazioni salvati sul telefono.
 class Store {
@@ -23,6 +24,10 @@ class Store {
   static String seabed = 'lagoon';
   static final Set<String> owned = {'classic', 'lagoon'};
   static bool haptics = true;
+  static bool tutorialDone = false;
+
+  /// Livelli dell'editor: nome e codice.
+  static final List<(String, String)> myLevels = [];
   static bool showPath = true;
   static bool leftHanded = false;
   static bool swapButtons = false;
@@ -33,6 +38,12 @@ class Store {
     bestDepth = p.getInt('bestDepth') ?? 0;
     Sfx.muted = p.getBool('muted') ?? false;
     haptics = p.getBool('haptics') ?? true;
+    Music.enabled = p.getBool('music') ?? true;
+    tutorialDone = p.getBool('tutorialDone') ?? false;
+    for (final e in p.getStringList('myLevels') ?? <String>[]) {
+      final i = e.indexOf('|');
+      if (i > 0) myLevels.add((e.substring(0, i), e.substring(i + 1)));
+    }
     mode = p.getInt('mode') ?? 0;
     suit = p.getString('suit') ?? 'classic';
     seabed = p.getString('seabed') ?? 'lagoon';
@@ -76,6 +87,20 @@ class Store {
     mode = v;
     _prefs?.setInt('mode', v);
   }
+
+  static void setMusic(bool v) {
+    Music.enabled = v;
+    _prefs?.setBool('music', v);
+    if (!v) Music.stop();
+  }
+
+  static void finishTutorial() {
+    tutorialDone = true;
+    _prefs?.setBool('tutorialDone', true);
+  }
+
+  static void saveMyLevels() => _prefs?.setStringList(
+      'myLevels', [for (final (n, c) in myLevels) '$n|$c']);
 
   static void setHaptics(bool v) {
     haptics = v;

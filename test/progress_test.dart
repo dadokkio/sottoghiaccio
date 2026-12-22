@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sottoghiaccio/core/daily.dart';
 import 'package:sottoghiaccio/core/game.dart';
+import 'package:sottoghiaccio/core/level_code.dart';
+import 'package:sottoghiaccio/core/levels.dart';
 import 'package:sottoghiaccio/core/stars.dart';
 import 'package:sottoghiaccio/i18n.dart';
 
@@ -30,5 +32,23 @@ void main() {
     expect(Stars.of(g, 99).quick, isTrue);
     expect(Stars.of(g, -1).quick, isFalse);
     expect(parFor(0), greaterThan(3));
+  });
+
+  test('il codice di un livello va e torna', () {
+    final l = makeLevel(
+        map: ['##....##', '#k.x.v##', '#.######'],
+        ice: 4,
+        air: 80,
+        gravity: 600,
+        current: -1,
+        dark: true);
+    final back = decodeLevel('guarda: ${encodeLevel(l)} ciao')!;
+    expect(back.map, l.map);
+    expect(back.ice, 4);
+    expect(back.current, -1);
+    expect(back.dark, isTrue);
+    expect(back.boss, isTrue);
+    expect(back.crabs, [(1, 1)]);
+    expect(decodeLevel('SG1.nonvalido'), isNull);
   });
 }
