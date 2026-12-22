@@ -40,7 +40,8 @@ Firma AAB: segreti `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KE
 - `lib/online.dart` versus online su Firebase Realtime Database (accesso anonimo, coda per partita
   veloce, stanze con codice di 5 lettere, stato del campo come stringa ogni 250 ms, `hits` per gli
   attacchi). Config in `FirebaseOptions` nel codice (niente google-services.json né plugin gradle).
-  Regole del database: `tool/database.rules.json`. DB: europe-west1.
+  Regole del database: `tool/database.rules.json`, si pubblicano con
+  `firebase deploy --only database --project sottoghiaccio` (vedi `firebase.json`). DB: europe-west1.
   Classifiche (`Rankings` in `online.dart`, punteggi in `core/ranking.dart`, schermata
   `ui/ranking_screen.dart`): `daily/<aaaammgg>/<uid>` un solo invio al giorno, `descent/<uid>`
   solo se il record sale. Facoltative: si entra scegliendo un nome (`Store.ranked`).
@@ -67,7 +68,7 @@ Firma AAB: segreti `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KE
 
 - Fatto: 20 livelli, stelle, trofei, sfida del giorno, perle e negozio, creature e piovra,
   editor, musica, tutorial, versus IA, versus online (da collaudare su due telefoni),
-  classifiche (sfida di oggi e Discesa; regole del database da pubblicare sulla console).
+  classifiche (sfida di oggi e Discesa; regole del database da pubblicare con firebase deploy).
 - Play Store: il vecchio account sviluppatore dell'utente è stato chiuso per inattività; serve un
   account personale nuovo (test chiuso 12 tester × 14 giorni). Mancano: chiave di firma, schermate,
   immagine in evidenza 1024×500, verifica marchio "Sottoghiaccio" su EUIPO/UIBM.
