@@ -17,3 +17,11 @@ grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml |
   sed -i.bak 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
 rm -f android/app/src/main/AndroidManifest.xml.bak
 grep -n 'minSdk' android/app/build.gradle* || true
+# Il controllo "lintVital" va in crash dentro firebase_core: lo saltiamo nelle build finali.
+if [ -f android/app/build.gradle.kts ]; then
+  grep -q checkReleaseBuilds android/app/build.gradle.kts || \
+    printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
+elif [ -f android/app/build.gradle ]; then
+  grep -q checkReleaseBuilds android/app/build.gradle || \
+    printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
+fi
