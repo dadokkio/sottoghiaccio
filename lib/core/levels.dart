@@ -98,7 +98,7 @@ class Level {
 const List<Level> levels = [
   Level(
     ice: 6,
-    air: 75,
+    air: 90,
     gravity: 1000,
     falling: [3],
     intro: 3,
@@ -110,7 +110,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 6,
-    air: 70,
+    air: 84,
     gravity: 950,
     falling: [3, 4],
     intro: 4,
@@ -122,7 +122,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 6,
-    air: 68,
+    air: 82,
     gravity: 900,
     falling: [3, 4],
     intro: 7,
@@ -135,7 +135,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 76,
+    air: 91,
     gravity: 850,
     falling: [3, 4],
     intro: 8,
@@ -148,7 +148,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 64,
+    air: 77,
     gravity: 800,
     falling: [3, 4, 6],
     intro: 6,
@@ -161,7 +161,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 76,
+    air: 91,
     gravity: 750,
     falling: [3, 4, 6],
     intro: 5,
@@ -175,7 +175,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 76,
+    air: 91,
     gravity: 700,
     falling: [3, 4, 6],
     map: [
@@ -188,7 +188,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 4,
-    air: 74,
+    air: 89,
     gravity: 650,
     falling: [3, 4, 6],
     map: [
@@ -202,7 +202,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 4,
-    air: 72,
+    air: 86,
     gravity: 600,
     falling: [3, 4, 6, 7],
     map: [
@@ -216,7 +216,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 7,
-    air: 85,
+    air: 102,
     gravity: 600,
     falling: [3, 4, 6, 8],
     map: [
@@ -233,7 +233,7 @@ const List<Level> levels = [
   // ---- Dal livello 11: tutti gli speciali insieme ----
   Level(
     ice: 5,
-    air: 74,
+    air: 89,
     gravity: 520,
     falling: [3, 4, 6, 7],
     map: [
@@ -248,7 +248,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 72,
+    air: 86,
     gravity: 510,
     falling: [3, 4, 6, 8],
     map: [
@@ -264,7 +264,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 74,
+    air: 89,
     gravity: 500,
     falling: [3, 4, 6, 7],
     map: [
@@ -280,7 +280,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 4,
-    air: 70,
+    air: 84,
     gravity: 490,
     falling: [3, 4, 6, 8],
     map: [
@@ -296,7 +296,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 80,
+    air: 96,
     gravity: 560,
     falling: [3, 4, 6, 7, 8],
     map: [
@@ -312,7 +312,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 4,
-    air: 68,
+    air: 82,
     gravity: 470,
     falling: [3, 4, 6, 7, 8],
     map: [
@@ -328,7 +328,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 76,
+    air: 91,
     gravity: 460,
     falling: [3, 4, 6, 7, 8],
     map: [
@@ -344,7 +344,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 4,
-    air: 72,
+    air: 86,
     gravity: 450,
     falling: [3, 4, 6, 7, 8],
     map: [
@@ -361,7 +361,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 5,
-    air: 72,
+    air: 86,
     gravity: 520,
     falling: [3, 4, 6, 7, 8],
     map: [
@@ -378,7 +378,7 @@ const List<Level> levels = [
   ),
   Level(
     ice: 4,
-    air: 68,
+    air: 82,
     gravity: 410,
     falling: [3, 4, 6, 7, 8],
     map: [

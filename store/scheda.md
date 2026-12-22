@@ -42,7 +42,7 @@ Beneath a sinking ice shelf, a little diver walks on her own through the ruins o
 ## Categoria e contatti
 - Categoria: Giochi › Puzzle
 - Tag: rompicapo, blocchi, offline
-- Email di contatto: da inserire
+- Email di contatto: dadokkio@gmail.com
 - Informativa privacy: link pubblico al documento "Sottoghiaccio · Informativa sulla privacy"
 
 ## Sicurezza dei dati (risposte per il modulo)

@@ -32,6 +32,7 @@ void main() {
   });
 
   test('ogni livello si può vincere', () {
+    final weak = <int>[];
     for (var l = 0; l < levels.length; l++) {
       var wins = 0;
       final causes = <Cause, int>{};
@@ -46,9 +47,9 @@ void main() {
       // ignore: avoid_print
       print('livello ${l + 1}: $wins vittorie su 40, sconfitte $causes');
       // L'IA non sa cercare le casse esplosive: per la piovra basta meno.
-      expect(wins, greaterThan(levels[l].boss ? 3 : 10),
-          reason: 'livello ${l + 1}');
+      if (wins <= (levels[l].boss ? 3 : 10)) weak.add(l + 1);
     }
+    expect(weak, isEmpty, reason: 'livelli troppo difficili per l’IA: $weak');
   });
 
   test('stesso seme, stessi pezzi', () {
