@@ -12,11 +12,17 @@ void main() {
       addTearDown(t.view.reset);
       await t.pumpWidget(const SottoghiaccioApp());
       expect(find.text('Sottoghiaccio'), findsOneWidget);
+      final list = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.text('Discesa'), 150, scrollable: list);
       await t.tap(find.text('Discesa'));
       await t.pump(const Duration(milliseconds: 300));
+      await t.scrollUntilVisible(find.text('Inizia la discesa'), 150,
+          scrollable: list);
       expect(find.text('Inizia la discesa'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Sfida'), -150, scrollable: list);
       await t.tap(find.text('Sfida'));
       await t.pump(const Duration(milliseconds: 300));
+      await t.scrollUntilVisible(find.text('Spietata'), 150, scrollable: list);
       expect(find.text('Spietata'), findsOneWidget);
 
       await t.pumpWidget(const MaterialApp(home: GameScreen(level: 6)));
