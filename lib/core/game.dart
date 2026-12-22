@@ -675,9 +675,28 @@ class Game {
         text: tr('Combo! +1 segnale', 'Combo! +1 signal'), y: diver.y - 1));
   }
 
+  void _moveBombDown() {
+    final spots = [
+      for (var y = max(ice + 2, diver.y); y < rows; y++)
+        for (var x = 0; x < cols; x++)
+          if (grid[y][x] == Cell.rubble || grid[y][x] == Cell.rock) (x, y),
+    ];
+    if (spots.isEmpty) return;
+    final (x, y) = spots[_coralRnd.nextInt(spots.length)];
+    grid[y][x] = Cell.bomb;
+  }
+
   void _lowerIce(int by) {
+    final crushed = [
+      for (var y = ice; y < min(rows, ice + by); y++)
+        ...grid[y].where((t) => t == Cell.bomb),
+    ].length;
     ice = min(rows, ice + by);
     critters.removeWhere((c) => c.y < ice);
+    // Le casse esplosive non si perdono: ne ricompare una più in basso.
+    for (var i = 0; i < crushed; i++) {
+      _moveBombDown();
+    }
     for (var y = 0; y < ice; y++) {
       grid[y].fillRange(0, cols, 0);
     }
@@ -869,16 +888,25 @@ class Game {
     if (level.boss && octopus > 0) {
       if (tentacleRow < 0 && (_nextTentacle -= ms) <= 0) {
         _nextTentacle = 9000;
-        final lo = ice + 2, hi = rows - 2;
-        if (hi > lo) {
-          tentacleRow = lo + _coralRnd.nextInt(hi - lo);
+        // Colpisce solo righe dove ci sono già macerie.
+        final targets = [
+          for (var y = ice + 2; y < rows - 1; y++)
+            if (grid[y].any((t) => t != 0)) y,
+        ];
+        if (targets.isNotEmpty) {
+          tentacleRow = targets[_coralRnd.nextInt(targets.length)];
           tentacleAt = time;
         }
       } else if (tentacleRow >= 0 && time - tentacleAt >= 1300) {
         final r = tentacleRow;
         tentacleRow = -1;
         for (var x = cols - 1; x >= cols - 2; x--) {
-          if (grid[r][x] == 0 && !_pieceAt(x, r) && critterAt(x, r) == null) {
+          // Niente blocchi sospesi: riempie solo dove c'è un appoggio sotto.
+          final held = r + 1 >= rows || grid[r + 1][x] != 0;
+          if (held &&
+              grid[r][x] == 0 &&
+              !_pieceAt(x, r) &&
+              critterAt(x, r) == null) {
             if (diver.x == x && diver.y == r) {
               diver = diver.copy(stop: 1500);
               continue;
