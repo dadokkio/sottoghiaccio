@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/game.dart';
 import '../core/levels.dart';
+import 'cosmetics.dart';
 import 'style.dart';
 
 /// Disegni di caselle e palombara. `s` è il lato della casella.
@@ -147,22 +148,23 @@ abstract final class Art {
 
   /// `x`, `y` in caselle, anche frazionari. `t` in millisecondi.
   static void diver(Canvas c, double s, double x, double y, int dir, double t,
-      {required bool idle}) {
+      {required bool idle, Suit? suit}) {
+    final k = suit ?? currentSuit;
     final b = idle ? 0.0 : sin(t / 110) * s * .1;
     c.save();
     c.translate((x + .5) * s, (y + 1) * s);
     c.scale(dir.toDouble(), 1);
-    const boot = Color(0xFF7A4B12);
+    final boot = k.boot;
     _box(c, boot, -s * .24 + b, -s * .13, s * .2, s * .13, s * .04);
     _box(c, boot, s * .05 - b, -s * .13, s * .2, s * .13, s * .04);
-    _box(c, const Color(0xFF4B8F97), -s * .42, -s * .5, s * .2, s * .36,
+    _box(c, k.tank, -s * .42, -s * .5, s * .2, s * .36,
         s * .07);
-    _box(c, const Color(0xFFF3EAD2), -s * .26, -s * .46, s * .52, s * .36,
+    _box(c, k.body, -s * .26, -s * .46, s * .52, s * .36,
         s * .13);
-    _dot(c, Tint.brass, Offset.zero, s, 0, -.6, .34);
-    _box(c, const Color(0xFFD99A1C), -s * .26, -s * .36, s * .52, s * .08,
+    _dot(c, k.helmet, Offset.zero, s, 0, -.6, .34);
+    _box(c, k.band, -s * .26, -s * .36, s * .52, s * .08,
         s * .04);
-    _dot(c, const Color(0xFF0B4753), Offset.zero, s, .09, -.62, .2);
+    _dot(c, k.visor, Offset.zero, s, .09, -.62, .2);
     _dot(c, Tint.text, Offset.zero, s, .04, -.62, .045);
     _dot(c, Tint.text, Offset.zero, s, .18, -.62, .045);
     c.restore();

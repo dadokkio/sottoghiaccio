@@ -20,6 +20,7 @@ import '../trophies.dart';
 import 'art.dart';
 import 'board_painter.dart';
 import 'legend.dart';
+import 'shop_screen.dart';
 import 'style.dart';
 
 enum _Veil { none, intro, pause, outro, end }
@@ -75,6 +76,7 @@ class _GameScreenState extends State<GameScreen>
   Stars? _stars;
   int _newStars = 0;
   List<Trophy> _newTrophies = [];
+  int _pearlsWon = 0;
   DailyResult? _dailyResult;
   Daily? _day;
 
@@ -107,6 +109,7 @@ class _GameScreenState extends State<GameScreen>
     _stars = null;
     _newStars = 0;
     _newTrophies = [];
+    _pearlsWon = 0;
     if (_daily) {
       final day = _day = Daily.today();
       _me = BoardView(Game.custom(day.level, seed: day.seed, undos: 0));
@@ -271,6 +274,12 @@ class _GameScreenState extends State<GameScreen>
         Store.maxStat('bestStreak', Store.stat('streak'));
       }
     }
+    var pearls = g.combos * 2;
+    if (_won) pearls += 5 + g.crates * 3;
+    pearls += 5 * bits(_newStars);
+    if (_daily && _won) pearls += 15;
+    _pearlsWon = pearls;
+    Store.addStat('pearls', pearls);
     _newTrophies = checkTrophies();
   }
 
@@ -837,6 +846,18 @@ class _GameScreenState extends State<GameScreen>
   }
 
   List<Widget> _trophyLines() => [
+        if (_pearlsWon > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                PearlCount(_pearlsWon),
+                const SizedBox(width: 8),
+                Text(tr('perle trovate', 'pearls found'),
+                    style: const TextStyle(fontSize: 16)),
+              ],
+            ),
+          ),
         for (final t in _newTrophies)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -889,6 +910,7 @@ class _GameScreenState extends State<GameScreen>
         Text(tr('Piano $_depth superato', 'Floor $_depth cleared'), style: titleStyle),
         const SizedBox(height: 10),
         Text(stats, style: bodyStyle),
+        ..._trophyLines(),
         const SizedBox(height: 16),
         if (_offer.isEmpty)
           BigButton(tr('Scendi al piano ${_depth + 1}', 'Go down to floor ${_depth + 1}'), onTap: () => _again(0))

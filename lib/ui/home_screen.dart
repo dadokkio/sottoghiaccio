@@ -11,6 +11,7 @@ import '../store.dart';
 import 'art.dart';
 import 'game_screen.dart';
 import 'settings_screen.dart';
+import 'shop_screen.dart';
 import 'specials_screen.dart';
 import 'trophies_screen.dart';
 import 'style.dart';
@@ -56,7 +57,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     const SizedBox(
                         height: 110, child: CustomPaint(painter: _Hero())),
-                    const Text('Sottoghiaccio', style: titleStyle),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Expanded(
+                            child: Text('Sottoghiaccio', style: titleStyle)),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: PearlCount(Store.pearls),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 6),
                     Text(
                       tr('Porta la palombara sul fondale prima che il ghiaccio la raggiunga.',
@@ -104,34 +115,24 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    Row(
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 2.8,
                       children: [
-                        Expanded(
-                          child: BigButton(
-                            tr('Guida', 'Guide'),
-                            color: Tint.panel,
-                            ink: Tint.text,
-                            onTap: () => _open(const SpecialsScreen()),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: BigButton(
-                            tr('Trofei', 'Trophies'),
-                            color: Tint.panel,
-                            ink: Tint.text,
-                            onTap: () => _open(const TrophiesScreen()),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: BigButton(
-                            tr('Opzioni', 'Settings'),
-                            color: Tint.panel,
-                            ink: Tint.text,
-                            onTap: () => _open(const SettingsScreen()),
-                          ),
-                        ),
+                        for (final (label, screen) in [
+                          (tr('Guida', 'Guide'), const SpecialsScreen()),
+                          (tr('Negozio', 'Shop'), const ShopScreen()),
+                          (tr('Trofei', 'Trophies'), const TrophiesScreen()),
+                          (tr('Opzioni', 'Settings'), const SettingsScreen()),
+                        ])
+                          BigButton(label,
+                              color: Tint.panel,
+                              ink: Tint.text,
+                              onTap: () => _open(screen)),
                       ],
                     ),
                   ],

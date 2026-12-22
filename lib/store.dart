@@ -19,6 +19,9 @@ class Store {
   static final Set<String> trophies = {};
 
   static int mode = 0;
+  static String suit = 'classic';
+  static String seabed = 'lagoon';
+  static final Set<String> owned = {'classic', 'lagoon'};
   static bool haptics = true;
   static bool showPath = true;
   static bool leftHanded = false;
@@ -31,6 +34,9 @@ class Store {
     Sfx.muted = p.getBool('muted') ?? false;
     haptics = p.getBool('haptics') ?? true;
     mode = p.getInt('mode') ?? 0;
+    suit = p.getString('suit') ?? 'classic';
+    seabed = p.getString('seabed') ?? 'lagoon';
+    owned.addAll(p.getStringList('owned') ?? []);
     showPath = p.getBool('showPath') ?? true;
     leftHanded = p.getBool('leftHanded') ?? false;
     swapButtons = p.getBool('swapButtons') ?? false;
@@ -115,6 +121,28 @@ class Store {
     _prefs?.setStringList(
         'stars', [for (final e in stars.entries) '${e.key}:${e.value}']);
     return now & ~old;
+  }
+
+  static int get pearls => stat('pearls');
+
+  /// Compra con le perle. Falso se non bastano.
+  static bool buy(String id, int price) {
+    if (owned.contains(id)) return true;
+    if (pearls < price) return false;
+    setStat('pearls', pearls - price);
+    owned.add(id);
+    _prefs?.setStringList('owned', owned.toList());
+    return true;
+  }
+
+  static void wear(String id) {
+    suit = id;
+    _prefs?.setString('suit', id);
+  }
+
+  static void setSeabed(String id) {
+    seabed = id;
+    _prefs?.setString('seabed', id);
   }
 
   static int stat(String name) => stats[name] ?? 0;

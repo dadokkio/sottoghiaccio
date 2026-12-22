@@ -6,6 +6,7 @@ import '../core/game.dart';
 import '../i18n.dart';
 import '../store.dart';
 import 'art.dart';
+import 'cosmetics.dart';
 import 'style.dart';
 
 /// Scritta o lampo che svanisce in un secondo.
@@ -69,16 +70,17 @@ class BoardPainter extends CustomPainter {
     final area = Rect.fromLTWH(0, 0, w, h);
     canvas.save();
     canvas.clipRRect(RRect.fromRectAndRadius(area, Radius.circular(s * .35)));
+    final bed = currentSeabed;
     canvas.drawRect(
       area,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF0E6470), Color(0xFF042730)],
+          colors: [bed.top, bed.bottom],
         ).createShader(area),
     );
-    final city = Paint()..color = const Color(0xFF0A4A55);
+    final city = Paint()..color = bed.city;
     for (final (x, tall, wide) in _towers) {
       canvas.drawPath(
         Path()
