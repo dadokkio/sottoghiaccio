@@ -254,7 +254,8 @@ class Game {
         return x >= 0 &&
             x < cols &&
             y < rows &&
-            (y < 0 || grid[y][x] == 0);
+            y >= ice &&
+            grid[y][x] == 0;
       });
 
   bool _try(Piece p) {
@@ -544,7 +545,15 @@ class Game {
         text: n == 1 ? tr('Riga nemica!', 'Enemy row!') : tr('$n righe nemiche!', '$n enemy rows!'), y: rows - 3));
     _check();
     if (!playing) return;
-    if (!fits(piece)) piece = piece.moved(dy: -n);
+    if (fits(piece)) return;
+    for (var k = 1; k <= n; k++) {
+      if (fits(piece.moved(dy: -k))) {
+        piece = piece.moved(dy: -k);
+        return;
+      }
+    }
+    // Non c'è più posto: il pezzo riparte dal ghiaccio, che frantuma le macerie.
+    _spawn(piece.kind);
   }
 
   /// Poco ossigeno e nessuna cassa d'aria sul campo: ne arriva una.

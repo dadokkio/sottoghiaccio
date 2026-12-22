@@ -48,6 +48,9 @@ class _GameScreenState extends State<GameScreen>
   String _hudKey = '';
   double _alarm = 0;
   int _outroBeat = 0;
+
+  /// "Vieni qui" premuto: il gioco aspetta che tocchi una colonna.
+  bool _aiming = false;
   int _depth = 0;
   final Perks _perks = Perks();
   final Random _rnd = Random();
@@ -108,7 +111,7 @@ class _GameScreenState extends State<GameScreen>
   void _tick(Duration now) {
     final ms = min(60.0, (now - _last).inMicroseconds / 1000);
     _last = now;
-    if (_veil == _Veil.none) {
+    if (_veil == _Veil.none && !_aiming) {
       _g.tick(ms);
       final foe = _foe;
       if (foe != null && _g.playing) {
@@ -149,7 +152,7 @@ class _GameScreenState extends State<GameScreen>
     _frame.value++;
     final k = [
       _level, _depth, _g.pieces, _g.left, _g.signals, _g.holdUsed, _g.undos, //
-      _g.canUndo, _g.ice, _veil,
+      _g.canUndo, _g.ice, _veil, _aiming,
     ].join(' ');
     if (k != _hudKey) setState(() => _hudKey = k);
   }
@@ -224,7 +227,10 @@ class _GameScreenState extends State<GameScreen>
 
   void _resume() => setState(() => _veil = _Veil.none);
 
-  void _again(int level) => setState(() => _start(level));
+  void _again(int level) => setState(() {
+        _aiming = false;
+        _start(level);
+      });
 
   void _undo() {
     if (_g.undo()) {
@@ -235,6 +241,7 @@ class _GameScreenState extends State<GameScreen>
 
   void _do(bool Function() action, String sound) {
     if (_veil != _Veil.none || !_g.playing) return;
+    if (_aiming && action != _toggleAim) return;
     if (action()) Sfx.play(sound);
   }
 
@@ -244,7 +251,7 @@ class _GameScreenState extends State<GameScreen>
   void _soft() => _do(_g.softDrop, 'move');
   void _drop() {
     // Un doppio tocco non deve far cadere anche il pezzo dopo.
-    if (_veil != _Veil.none || _g.time - _g.spawnedAt < 250) return;
+    if (_veil != _Veil.none || _aiming || _g.time - _g.spawnedAt < 250) return;
     _g.drop();
   }
 
@@ -348,7 +355,7 @@ class _GameScreenState extends State<GameScreen>
               onLeft: _left,
               onRight: _right,
               onSoft: _soft,
-              onRotate: _rotate,
+              onTap: _tapBoard,
               onDrop: _drop,
               pieceNumber: () => _g.pieces,
               child: AspectRatio(
@@ -422,12 +429,12 @@ class _GameScreenState extends State<GameScreen>
         const SizedBox(height: 4),
         for (final (label, action) in [
           (tr('Fermati', 'Stop'), _g.signalStop),
-          (tr('Vieni qui', 'Come here'), () => _g.signalCall()),
+          (_aiming ? tr('Annulla', 'Cancel') : tr('Vieni qui', 'Come here'), _toggleAim),
         ])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: _tile(
-              onTap: _g.signals == 0 ? null : () => _do(action, 'signal'),
+              onTap: _g.signals == 0 ? null : () => _do(action, 'rotate'),
               color: _g.signals == 0 ? Tint.panel : Tint.brass,
               child: SizedBox(
                 height: 34,
@@ -462,6 +469,20 @@ class _GameScreenState extends State<GameScreen>
           ),
         ),
       );
+
+  bool _toggleAim() {
+    setState(() => _aiming = !_aiming);
+    _me.aiming = _aiming;
+    return true;
+  }
+
+  void _tapBoard(int column) {
+    if (!_aiming) return _rotate();
+    _aiming = false;
+    _me.aiming = false;
+    if (_g.signalCall(column)) Sfx.play('signal');
+    setState(() {});
+  }
 
   void _holdPiece() => _do(_g.hold, 'rotate');
 
@@ -784,12 +805,15 @@ class _Gestures extends StatefulWidget {
     required this.onLeft,
     required this.onRight,
     required this.onSoft,
-    required this.onRotate,
+    required this.onTap,
     required this.onDrop,
     required this.pieceNumber,
     required this.child,
   });
-  final VoidCallback onLeft, onRight, onSoft, onRotate, onDrop;
+  final VoidCallback onLeft, onRight, onSoft, onDrop;
+
+  /// Tocco semplice, con la colonna toccata.
+  final void Function(int column) onTap;
   final int Function() pieceNumber;
   final Widget child;
 
@@ -842,7 +866,9 @@ class _GesturesState extends State<_Gestures> {
           if (d.dy > 45 && d.dy > d.dx.abs() * 1.5 && ms <= 260) {
             widget.onDrop();
           } else if (!_moved && d.distance < 14 && ms < 350) {
-            widget.onRotate();
+            final w = context.size?.width ?? 1;
+            widget.onTap(
+                (e.localPosition.dx / w * cols).floor().clamp(0, cols - 1));
           }
         },
         onPointerCancel: (e) {

@@ -25,6 +25,9 @@ class BoardView {
   List<Flash> flashes = [];
 
   /// Inizio della scena finale (tempo di `clock`), null se non c'è.
+  /// Si sta scegliendo la colonna per "Vieni qui".
+  bool aiming = false;
+
   double? outroAt;
   bool outroWin = false;
 
@@ -116,6 +119,7 @@ class BoardPainter extends CustomPainter {
     _walker(canvas, g, s, t, h);
     _ice(canvas, g, s, w);
     if (!small) _flashes(canvas, g, s, w, t);
+    if (!small && view.aiming) _aim(canvas, g, s, w, h);
     if (!small) _outro(canvas, g, s, w, h, t);
     canvas.restore();
   }
@@ -169,6 +173,15 @@ class BoardPainter extends CustomPainter {
       if (d.target >= 0) {
         canvas.drawRect(Rect.fromLTWH(d.target * s, g.ice * s, s, h),
             Paint()..color = const Color(0x38FFCB45));
+        // freccia in alto sulla colonna chiamata
+        final cx = (d.target + .5) * s, top = (g.ice + .45) * s;
+        canvas.drawPath(
+            Path()
+              ..moveTo(cx - s * .28, top)
+              ..lineTo(cx + s * .28, top)
+              ..lineTo(cx, top + s * .35)
+              ..close(),
+            Paint()..color = Tint.brass);
       }
     }
     final fear = g.playing && (d.y - g.ice < 3 || g.air <= 25);
@@ -249,6 +262,20 @@ class BoardPainter extends CustomPainter {
         1 - k,
       );
     }
+  }
+
+  void _aim(Canvas canvas, Game g, double s, double w, double h) {
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h),
+        Paint()..color = const Color(0x8C021A21));
+    final line = Paint()..color = const Color(0x66FFCB45);
+    for (var x = 1; x < cols; x++) {
+      canvas.drawRect(Rect.fromLTWH(x * s - .75, g.ice * s, 1.5, h), line);
+    }
+    Art.label(canvas, tr('Tocca dove', 'Tap where'), Offset(w / 2, h * .38),
+        s * .8, Tint.brass, 1);
+    Art.label(canvas, tr('deve andare', 'she should go'),
+        Offset(w / 2, h * .38 + s), s * .8, Tint.brass, 1);
+    Art.diver(canvas, s, view.dx, view.dy, g.diver.dir, 0, idle: true);
   }
 
   /// Vittoria: la palombara raggiunge il forziere e lo apre.

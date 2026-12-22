@@ -67,8 +67,8 @@ class SpecialsScreen extends StatelessWidget {
                   Text(tr('Segnali', 'Signals'), style: _head),
                   const SizedBox(height: 6),
                   Text(
-                    tr('Fermati la blocca per 5 secondi. Vieni qui la chiama sotto il pezzo che cade. Ne hai 4 per livello; ogni cassa aperta e ogni combo da due righe ne ridanno uno.',
-                        'Stop holds her for 5 seconds. Come here calls her under the falling piece. You get 4 per level; every crate opened and every two-line combo gives one back.'),
+                    tr('Fermati la blocca per 5 secondi. Vieni qui: tocca il pulsante, il gioco si ferma, poi tocca la colonna dove deve andare; la freccia gialla la segna finché non arriva. Ne hai 4 per livello; ogni cassa aperta e ogni combo da due righe ne ridanno uno.',
+                        'Stop holds her for 5 seconds. Come here: tap the button, the game pauses, then tap the column she should go to; a yellow arrow marks it until she gets there. You get 4 per level; every crate opened and every two-line combo gives one back.'),
                     style: bodyStyle,
                   ),
                   const SizedBox(height: 28),

@@ -79,6 +79,16 @@ void main() {
     expect(g.status, Status.lose);
   });
 
+  test('il pezzo non entra mai nel ghiaccio', () {
+    final g = Game(0, seed: 4)..ice = 2;
+    g.hold();
+    expect(g.fits(g.piece.moved(dy: -1)), isFalse);
+    for (var i = 0; i < 8; i++) {
+      g.rotate();
+      expect(g.piece.cells.every((c) => c.$2 >= g.ice), isTrue);
+    }
+  });
+
   test('il pozzo pieno abbassa il ghiaccio invece di far perdere', () {
     final g = Game(0, seed: 3);
     for (var y = 0; y < 3; y++) {
