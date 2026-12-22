@@ -70,8 +70,13 @@ class Bot {
     final options = <(double, Piece)>[];
     for (var r = 0; r < 4; r++) {
       for (var x = -2; x < cols; x++) {
-        final p = Piece(g.piece.kind, r, x, g.piece.y);
-        if (g.fits(p)) options.add((_score(g.landing(p)), p));
+        for (var dy = 0; dy <= 2; dy++) {
+          final p = Piece(g.piece.kind, r, x, g.piece.y + dy);
+          if (g.fits(p)) {
+            options.add((_score(g.landing(p)), p));
+            break;
+          }
+        }
       }
     }
     if (options.isEmpty) return null;

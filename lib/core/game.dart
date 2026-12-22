@@ -268,7 +268,11 @@ class Game {
   bool shift(int dx) => _try(piece.moved(dx: dx));
 
   bool rotate() {
-    for (final (dx, dy) in const [(0, 0), (1, 0), (-1, 0), (0, -1), (2, 0), (-2, 0)]) {
+    // Se ruotato toccherebbe il ghiaccio o le macerie, prova a spostarlo un po'.
+    for (final (dx, dy) in const [
+      (0, 0), (1, 0), (-1, 0), (0, 1), (1, 1), (-1, 1), (0, -1), (2, 0), //
+      (-2, 0), (0, 2),
+    ]) {
       if (_try(piece.moved(dx: dx, dy: dy, turn: 1))) return true;
     }
     return false;
