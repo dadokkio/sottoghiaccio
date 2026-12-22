@@ -115,9 +115,10 @@ class BoardPainter extends CustomPainter {
     }
     canvas.drawRect(Rect.fromLTWH(0, h - 3, w, 3), Paint()..color = Tint.brass);
 
-    if (g.playing) _falling(canvas, g, s);
+    if (g.playing && !g.broken) _falling(canvas, g, s);
     _walker(canvas, g, s, t, h);
     _ice(canvas, g, s, w);
+    if (g.playing && !g.broken) _cut(canvas, g, s);
     if (!small) _flashes(canvas, g, s, w, t);
     if (!small && view.aiming) _aim(canvas, g, s, w, h);
     if (!small) _outro(canvas, g, s, w, h, t);
@@ -149,6 +150,23 @@ class BoardPainter extends CustomPainter {
         Art.live(
             canvas, Offset(x * s, y * s), s, g.piece.kind.specialAt(i));
       }
+    }
+  }
+
+  /// La parte del pezzo che sporge nel ghiaccio: verrà tagliata.
+  void _cut(Canvas canvas, Game g, double s) {
+    final fill = Paint()..color = const Color(0x55FF7D5C);
+    final edge = Paint()
+      ..color = Tint.coral
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    for (final (x, y) in g.piece.cells) {
+      if (y >= g.ice || y < 0) continue;
+      final r = RRect.fromRectAndRadius(
+          Rect.fromLTWH(x * s + 2, y * s + 2, s - 4, s - 4),
+          Radius.circular(s * .14));
+      canvas.drawRRect(r, fill);
+      canvas.drawRRect(r, edge);
     }
   }
 

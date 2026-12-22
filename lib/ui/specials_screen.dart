@@ -64,6 +64,14 @@ class SpecialsScreen extends StatelessWidget {
                       ),
                     ),
                   const SizedBox(height: 28),
+                  Text(tr('Il ghiaccio', 'The ice'), style: _head),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr('Scende di un gradino ogni pochi pezzi e risale di uno con due righe insieme. Un pezzo può sporgere dentro il ghiaccio, ma quando lo posi la parte che sporge viene tagliata: la vedi in trasparenza. Se un pezzo non ha spazio per entrare, si distrugge. Si perde solo se il ghiaccio arriva alla palombara.',
+                        'It comes down one step every few pieces and goes back up one with two lines at once. A piece may stick into the ice, but when it lands the part inside is cut off: you see it see-through. If a piece has no room to enter, it is destroyed. You only lose if the ice reaches the diver.'),
+                    style: bodyStyle,
+                  ),
+                  const SizedBox(height: 28),
                   Text(tr('Segnali', 'Signals'), style: _head),
                   const SizedBox(height: 6),
                   Text(

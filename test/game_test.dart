@@ -79,26 +79,32 @@ void main() {
     expect(g.status, Status.lose);
   });
 
-  test('il pezzo non entra mai nel ghiaccio', () {
+  test('quello che sporge nel ghiaccio viene tagliato', () {
     final g = Game(0, seed: 4)..ice = 2;
     g.hold();
-    expect(g.fits(g.piece.moved(dy: -1)), isFalse);
-    for (var i = 0; i < 8; i++) {
-      g.rotate();
-      expect(g.piece.cells.every((c) => c.$2 >= g.ice), isTrue);
-    }
+    final up = g.piece.moved(dy: -1);
+    expect(g.fits(up), isTrue);
+    g.piece = up;
+    final before = g.grid.expand((r) => r).where((t) => t != 0).length;
+    final inside = g.landing().cells.where((c) => c.$2 >= g.ice).length;
+    g.drop();
+    final after = g.grid.expand((r) => r).where((t) => t != 0).length;
+    expect(after - before, lessThanOrEqualTo(inside));
   });
 
-  test('il pozzo pieno abbassa il ghiaccio invece di far perdere', () {
+  test('senza spazio il pezzo si distrugge e la partita continua', () {
     final g = Game(0, seed: 3);
     for (var y = 0; y < 3; y++) {
       for (var x = 0; x < cols; x++) {
         if (x != 7) g.grid[y][x] = Cell.rubble;
       }
     }
+    final placed = g.pieces;
     g.hold();
+    expect(g.broken, isTrue);
     expect(g.playing, isTrue);
-    expect(g.ice, greaterThan(0));
-    expect(g.fits(g.piece), isTrue);
+    g.tick(500);
+    expect(g.pieces, placed + 1);
+    expect(g.playing, isTrue);
   });
 }

@@ -193,6 +193,10 @@ class Game {
   int attack = 0;
   final List<Fx> fx = [];
 
+  /// Il pezzo attuale non è potuto entrare e sta per sparire.
+  bool broken = false;
+  double _brokenWait = 0;
+
   double _walk = 0;
   double _fall = 0;
   double _rest = 0;
@@ -237,14 +241,13 @@ class Game {
     _fall = 0;
     _rest = 0;
     spawnedAt = time;
-    // Pozzo pieno: il ghiaccio scende e frantuma le macerie.
-    // Si perde solo se arriva a lei, come il soffitto dell'originale.
-    while (!fits(piece)) {
-      _lowerIce(1);
-      fx.add(Fx(FxKind.attack, text: tr('Macerie frantumate!', 'Rubble crushed!'), y: ice + 2));
-      _check();
-      if (!playing) return;
-      piece = piece.moved(dy: 1);
+    // Nessuno spazio per entrare: il pezzo si distrugge e conta come usato.
+    broken = !fits(piece);
+    if (broken) {
+      _brokenWait = 450;
+      fx.add(Fx(FxKind.lost,
+          text: tr('Pezzo distrutto!', 'Piece destroyed!'), y: ice + 2));
+      return;
     }
     _current = _Saved(this);
   }
@@ -254,12 +257,11 @@ class Game {
         return x >= 0 &&
             x < cols &&
             y < rows &&
-            y >= ice &&
-            grid[y][x] == 0;
+            (y < 0 || grid[y][x] == 0);
       });
 
   bool _try(Piece p) {
-    if (!playing || !fits(p)) return false;
+    if (!playing || broken || !fits(p)) return false;
     piece = p;
     _rest = 0;
     return true;
@@ -280,7 +282,7 @@ class Game {
 
   bool softDrop() {
     final p = piece.moved(dy: 1);
-    if (!playing || !fits(p)) return false;
+    if (!playing || broken || !fits(p)) return false;
     piece = p;
     _fall = 0;
     return true;
@@ -295,13 +297,13 @@ class Game {
   }
 
   void drop() {
-    if (!playing) return;
+    if (!playing || broken) return;
     piece = landing();
     _lock();
   }
 
   bool hold() {
-    if (!playing || holdUsed) return false;
+    if (!playing || holdUsed || broken) return false;
     final old = held;
     held = piece.kind;
     _spawn(old ?? _pull());
@@ -465,6 +467,10 @@ class Game {
     holdUsed = false;
     fx.add(const Fx(FxKind.lock));
     final cells = piece.cells;
+    // Quello che sporge nel ghiaccio viene tagliato via.
+    if (cells.any((c) => c.$2 < ice)) {
+      fx.add(Fx(FxKind.ice, text: tr('Tagliato!', 'Cut!'), y: ice + 1));
+    }
     for (var i = 0; i < cells.length; i++) {
       final (x, y) = cells[i];
       if (y >= ice && y >= 0) {
@@ -523,6 +529,21 @@ class Game {
     _spawn(_pull());
   }
 
+  /// Fine di un pezzo distrutto: conta come posato, senza lasciare nulla.
+  void _discard() {
+    broken = false;
+    pieces++;
+    holdUsed = false;
+    if (--left <= 0) {
+      left = _iceEvery;
+      _lowerIce(1);
+    }
+    _check();
+    if (!playing) return;
+    _maybeSendAir();
+    _spawn(_pull());
+  }
+
   void _lowerIce(int by) {
     ice = min(rows, ice + by);
     for (var y = 0; y < ice; y++) {
@@ -556,8 +577,9 @@ class Game {
         return;
       }
     }
-    // Non c'è più posto: il pezzo riparte dal ghiaccio, che frantuma le macerie.
-    _spawn(piece.kind);
+    // Non c'è più posto: il pezzo si distrugge.
+    broken = true;
+    _brokenWait = 450;
   }
 
   /// Poco ossigeno e nessuna cassa d'aria sul campo: ne arriva una.
@@ -617,6 +639,11 @@ class Game {
       _check();
       if (!playing) return;
     }
+    if (broken) {
+      _brokenWait -= ms;
+      if (_brokenWait <= 0) _discard();
+      return;
+    }
     if (fits(piece.moved(dy: 1))) {
       _fall += ms;
       if (_fall >= level.gravity) softDrop();
@@ -675,6 +702,7 @@ class _Saved {
     g.queue = List.of(queue);
     g.held = held;
     g.holdUsed = false;
+    g.broken = false;
     g.pieces = pieces;
     g.lines = lines;
     g.crates = crates;
