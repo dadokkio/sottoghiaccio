@@ -462,6 +462,7 @@ class Game {
     }
     if (t == Cell.pick) {
       for (var y = d.y + 1; y <= d.y + (_bigCrates ? 4 : 2) && y < rows; y++) {
+        if (g[y][d.x] == Cell.bomb) break; // il piccone non tocca le casse esplosive
         g[y][d.x] = Cell.empty;
       }
     }
