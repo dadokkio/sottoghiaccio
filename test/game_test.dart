@@ -108,6 +108,16 @@ void main() {
     expect(g.playing, isTrue);
   });
 
+  test('diagnosi piovra', () {
+    for (var seed = 0; seed < 6; seed++) {
+      final g = play(9, seed);
+      final bombs = g.grid.expand((r) => r).where((t) => t == Cell.bomb).length;
+      // ignore: avoid_print
+      print('seed $seed: ${g.status} ${g.cause} piovra ${g.octopus} casse esplosive in campo $bombs '
+          'pezzi ${g.pieces} righe ${g.lines} palombara ${g.diver.x},${g.diver.y} ghiaccio ${g.ice} tempo ${(g.time / 1000).round()}s');
+    }
+  });
+
   test('la piovra si batte con le casse esplosive', () {
     final g = Game(9, seed: 2);
     expect(g.level.boss, isTrue);
