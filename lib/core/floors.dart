@@ -67,7 +67,28 @@ Level _draft(int depth, Random rnd) {
       }
     }
   }
+  // Granchio su un varco della prima riga.
+  if (depth >= 4 && rnd.nextDouble() < .4) {
+    final gaps = [for (var x = 0; x < cols; x++) if (map[0][x] == '.') x];
+    if (gaps.length >= 2) map[0][gaps[rnd.nextInt(gaps.length)]] = 'k';
+  }
+  // Ogni dieci piani, la piovra: tre casse esplosive sempre più in basso.
+  final boss = (depth + 1) % 10 == 0;
+  if (boss) {
+    for (final r in [0, height ~/ 2, height - 1]) {
+      final spots = [
+        for (var x = 0; x < cols; x++)
+          if (map[r][x] == '#' && !(r == 0 && x == 1)) x,
+      ];
+      if (spots.isNotEmpty) map[r][spots[rnd.nextInt(spots.length)]] = 'x';
+    }
+  }
   return Level(
+    boss: boss,
+    jelly: depth >= 5 && rnd.nextDouble() < .35,
+    current: depth >= 6 && rnd.nextDouble() < .3 ? (rnd.nextBool() ? 1 : -1) : 0,
+    eel: depth >= 7 && rnd.nextDouble() < .3,
+    dark: depth >= 8 && rnd.nextDouble() < .25,
     ice: max<int>(3, 6 - depth ~/ 3),
     air: max(50.0, 78 - depth * 2.0),
     gravity: max(420.0, 1000 - depth * 45.0),

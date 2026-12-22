@@ -216,6 +216,11 @@ class _GameScreenState extends State<GameScreen>
           Sfx.play('sos');
         case FxKind.attack:
           _buzz(HapticFeedback.heavyImpact);
+        case FxKind.eel:
+          Sfx.play('bubble');
+        case FxKind.boss:
+          Sfx.play('lines');
+          _buzz(HapticFeedback.heavyImpact);
       }
     }
     _g.fx.clear();

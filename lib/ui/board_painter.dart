@@ -118,7 +118,11 @@ class BoardPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTWH(0, h - 3, w, 3), Paint()..color = Tint.brass);
 
     if (g.playing && !g.broken) _falling(canvas, g, s);
+    _critters(canvas, g, s, t);
     _walker(canvas, g, s, t, h);
+    if (g.level.dark && !small) _dark(canvas, g, s, w, h);
+    if (g.level.current != 0 && !small) _flow(canvas, g, s, w, h, t);
+    if (g.level.boss) _octopus(canvas, g, s, w, h, t);
     _ice(canvas, g, s, w);
     if (g.playing && !g.broken) _cut(canvas, g, s);
     if (!small) _flashes(canvas, g, s, w, t);
@@ -152,6 +156,102 @@ class BoardPainter extends CustomPainter {
         Art.live(
             canvas, Offset(x * s, y * s), s, g.piece.kind.specialAt(i));
       }
+    }
+  }
+
+  void _critters(Canvas canvas, Game g, double s, double t) {
+    for (final c in g.critters) {
+      final o = Offset(c.x * s, c.y * s);
+      if (c.kind == Kind.crab) {
+        canvas.save();
+        if (c.dir < 0) {
+          canvas.translate(o.dx * 2 + s, 0);
+          canvas.scale(-1, 1);
+        }
+        Art.crab(canvas, o, s, t);
+        canvas.restore();
+      } else {
+        Art.jelly(canvas, o, s, t);
+      }
+    }
+    if (small) return;
+    for (final f in view.flashes) {
+      if (f.fx.kind != FxKind.eel || f.fx.x < 0) continue;
+      final k = (t - f.born) / 1000;
+      Art.eel(canvas, Offset((f.fx.x - 1 + k * 2) * s, f.fx.y * s), s, t);
+    }
+  }
+
+  /// Buio: si vede intorno alla palombara e al pezzo che cade.
+  void _dark(Canvas canvas, Game g, double s, double w, double h) {
+    final area = Rect.fromLTWH(0, 0, w, h);
+    canvas.saveLayer(area, Paint());
+    canvas.drawRect(area, Paint()..color = const Color(0xF2010608));
+    void hole(Offset c, double r) {
+      canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..blendMode = BlendMode.dstOut
+          ..shader = const RadialGradient(
+                  colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+                  stops: [0, .55, 1])
+              .createShader(Rect.fromCircle(center: c, radius: r)),
+      );
+    }
+
+    hole(Offset((view.dx + .5) * s, (view.dy + .4) * s), s * 3);
+    if (g.playing && !g.broken) {
+      final cells = g.piece.cells;
+      final cx = cells.map((c) => c.$1).reduce((a, b) => a + b) / cells.length;
+      final cy = cells.map((c) => c.$2).reduce((a, b) => a + b) / cells.length;
+      hole(Offset((cx + .5) * s, (cy + .5) * s), s * 2.4);
+    }
+    canvas.restore();
+  }
+
+  /// Corrente: strisce che scorrono di lato.
+  void _flow(Canvas canvas, Game g, double s, double w, double h, double t) {
+    final p = Paint()
+      ..color = const Color(0x336FE3DF)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 7; i++) {
+      final y = (g.ice + 1 + i * 2) * s % h;
+      final x = ((t * .06 * g.level.current + i * 53) % (w + s * 2)) - s;
+      final xx = g.level.current > 0 ? x : w - x;
+      canvas.drawLine(Offset(xx, y), Offset(xx + s * 1.4 * g.level.current, y), p);
+    }
+  }
+
+  /// La piovra si affaccia da destra; il tentacolo segna una riga.
+  void _octopus(Canvas canvas, Game g, double s, double w, double h, double t) {
+    final r = g.tentacleRow;
+    if (r >= 0) {
+      final k = ((g.time - g.tentacleAt) / 1300).clamp(0.0, 1.0);
+      final blink = (sin(t / 70) + 1) / 2;
+      canvas.drawRect(
+          Rect.fromLTWH(w - s * 3, r * s, s * 3, s),
+          Paint()..color = Color.fromRGBO(226, 71, 42, .25 + .35 * blink));
+      final reach = s * 3 * Curves.easeIn.transform(k);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(w - reach, r * s + s * .3, reach, s * .4),
+            Radius.circular(s * .2)),
+        Paint()..color = const Color(0xFF7B3FA0),
+      );
+    }
+    if (g.octopus <= 0) return;
+    final cy = (g.ice + 2.2) * s + sin(t / 400) * s * .2;
+    final head = Offset(w + s * .2, cy);
+    canvas.drawCircle(head, s * 1.3, Paint()..color = const Color(0xFF7B3FA0));
+    canvas.drawCircle(head + Offset(-s * .7, -s * .2), s * .28,
+        Paint()..color = Tint.text);
+    canvas.drawCircle(head + Offset(-s * .78, -s * .2), s * .13,
+        Paint()..color = Tint.deep);
+    if (small) return;
+    for (var i = 0; i < g.octopus; i++) {
+      Art.bomb(canvas, Offset(s * .2 + i * s * .7, (g.ice + .25) * s), s * .6);
     }
   }
 

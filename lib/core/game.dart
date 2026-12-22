@@ -117,11 +117,13 @@ class Diver {
       );
 }
 
-enum FxKind { lock, line, lost, glass, bubble, crate, ice, sos, attack }
+enum FxKind { lock, line, lost, glass, bubble, crate, ice, sos, attack, eel, boss }
 
 class Fx {
-  const Fx(this.kind, {this.text = '', this.rows = const [], this.y = 0, this.n = 0});
+  const Fx(this.kind,
+      {this.text = '', this.rows = const [], this.y = 0, this.n = 0, this.x = -1});
   final FxKind kind;
+  final int x;
   final String text;
   final List<int> rows;
   final int y;
@@ -129,6 +131,23 @@ class Fx {
 }
 
 enum Status { play, win, lose }
+
+enum Kind { crab, jelly }
+
+/// Granchio o medusa: si muovono da soli sul campo.
+class Critter {
+  Critter(this.kind, this.x, this.y, [this.dir = 1]);
+  final Kind kind;
+  int x, y, dir;
+  double clock = 0;
+
+  /// Da quanto la medusa è ferma.
+  double still = 0;
+
+  Critter copy() => Critter(kind, x, y, dir)
+    ..clock = clock
+    ..still = still;
+}
 
 enum Cause { none, ice, air, block }
 
@@ -153,6 +172,13 @@ class Game {
     left = _iceEvery;
     signals = 4 + this.perks[Perk.signal];
     startCrates = grid.expand((r) => r).where(Cell.crate).length;
+    final top = rows - level.map.length;
+    for (final (x, y) in level.crabs) {
+      critters.add(Critter(Kind.crab, x, y + top));
+    }
+    if (level.boss) {
+      octopus = grid.expand((r) => r).where((t) => t == Cell.bomb).length;
+    }
     startGlass = grid.expand((r) => r).where((t) => t == Cell.glass).length;
     var y = 0;
     while (y < rows - 1 && grid[y + 1][1] == 0) {
@@ -194,6 +220,19 @@ class Game {
   int combos = 0;
   int deepest = 0;
   late final int startCrates;
+
+  final List<Critter> critters = [];
+
+  /// Vita della piovra (casse esplosive ancora da far scoppiare).
+  int octopus = 0;
+
+  /// Riga che il tentacolo sta per colpire, -1 se nessuna.
+  int tentacleRow = -1;
+  double tentacleAt = 0;
+  double _nextTentacle = 6000;
+  double _nextJelly = 9000;
+  double _nextEel = 8000;
+  double _currentClock = 0;
   late final int startGlass;
   double _lastLineAt = -1e9;
   double _lastCrateAt = -1e9;
@@ -269,8 +308,28 @@ class Game {
         return x >= 0 &&
             x < cols &&
             y < rows &&
-            (y < 0 || grid[y][x] == 0);
+            (y < 0 || (grid[y][x] == 0 && !_jellyAt(x, y)));
       });
+
+  Critter? critterAt(int x, int y) {
+    for (final c in critters) {
+      if (c.x == x && c.y == y) return c;
+    }
+    return null;
+  }
+
+  bool _jellyAt(int x, int y) => critterAt(x, y)?.kind == Kind.jelly;
+
+  bool _pieceAt(int x, int y) => piece.cells.any((c) => c.$1 == x && c.$2 == y);
+
+  bool _freeFor(int x, int y) =>
+      x >= 0 &&
+      x < cols &&
+      y >= ice &&
+      y < rows &&
+      grid[y][x] == 0 &&
+      critterAt(x, y) == null &&
+      !(diver.x == x && diver.y == y);
 
   bool _try(Piece p) {
     if (!playing || broken || !fits(p)) return false;
@@ -346,7 +405,12 @@ class Game {
   /// Un passo. La stessa funzione muove lei e calcola l'anteprima.
   Diver step(Diver start, List<List<int>> g, int iceRow) {
     bool blocked(int x, int y) =>
-        x < 0 || x >= cols || y >= rows || y < iceRow || Cell.solid(g[y][x]);
+        x < 0 ||
+        x >= cols ||
+        y >= rows ||
+        y < iceRow ||
+        Cell.solid(g[y][x]) ||
+        critterAt(x, y) != null;
     var d = start;
     final x = d.x, y = d.y;
     if (d.rise > 0 && !blocked(x, y - 1)) {
@@ -430,6 +494,14 @@ class Game {
         fx.add(Fx(FxKind.crate, text: _bigCrates ? tr('+60 ossigeno', '+60 oxygen') : tr('+30 ossigeno', '+30 oxygen'), y: d.y));
       case Cell.heat:
         fx.add(Fx(FxKind.crate, text: tr('Ghiaccio su!', 'Ice up!'), y: d.y));
+      case Cell.bomb:
+        if (octopus > 0) octopus--;
+        fx.add(Fx(FxKind.boss,
+            text: octopus > 0
+                ? tr('Colpita! Ne mancano $octopus', 'Hit! $octopus to go')
+                : tr('Piovra sconfitta!', 'Octopus defeated!'),
+            y: d.y));
+        if (octopus == 0 && level.boss) status = Status.win;
     }
   }
 
@@ -487,6 +559,17 @@ class Game {
     if (cells.any((c) => c.$2 < ice)) {
       fx.add(Fx(FxKind.ice, text: tr('Tagliato!', 'Cut!'), y: ice + 1));
     }
+    for (final (x, y) in cells) {
+      final c = critterAt(x, y);
+      if (c != null) {
+        critters.remove(c);
+        fx.add(Fx(FxKind.lost,
+            text: c.kind == Kind.crab
+                ? tr('Granchio schiacciato', 'Crab squashed')
+                : tr('Medusa scoppiata', 'Jellyfish popped'),
+            y: y));
+      }
+    }
     for (var i = 0; i < cells.length; i++) {
       final (x, y) = cells[i];
       if (y >= ice && y >= 0) {
@@ -518,9 +601,18 @@ class Game {
       ].length;
       final lost = lostHere > 0;
       cratesLost += lostHere;
+      final bombs = [
+        for (final y in full) ...grid[y].where((t) => t == Cell.bomb),
+      ].length;
       for (final y in full) {
         grid.removeAt(y);
         grid.insert(0, List<int>.filled(cols, 0));
+      }
+      for (final c in critters) {
+        c.y += full.where((y) => y > c.y).length;
+      }
+      for (var i = 0; i < bombs; i++) {
+        _replaceBomb();
       }
       diver = diver.copy(y: diver.y + full.where((y) => y > diver.y).length);
       lines += n;
@@ -576,8 +668,22 @@ class Game {
         text: tr('Combo! +1 segnale', 'Combo! +1 signal'), y: diver.y - 1));
   }
 
+  /// Cassa esplosiva persa in una riga: ne compare un'altra più in basso.
+  void _replaceBomb() {
+    if (!level.boss) return;
+    final spots = [
+      for (var y = max(diver.y + 1, rows - 4); y < rows; y++)
+        for (var x = 0; x < cols; x++)
+          if (grid[y][x] == Cell.rubble || grid[y][x] == Cell.rock) (x, y),
+    ];
+    if (spots.isEmpty) return;
+    final (x, y) = spots[_coralRnd.nextInt(spots.length)];
+    grid[y][x] = Cell.bomb;
+  }
+
   void _lowerIce(int by) {
     ice = min(rows, ice + by);
+    critters.removeWhere((c) => c.y < ice);
     for (var y = 0; y < ice; y++) {
       grid[y].fillRange(0, cols, 0);
     }
@@ -598,6 +704,10 @@ class Game {
       grid[y].fillRange(0, cols, 0);
     }
     diver = diver.copy(y: diver.y - n);
+    for (final c in critters) {
+      c.y -= n;
+    }
+    critters.removeWhere((c) => c.y < ice);
     fx.add(Fx(FxKind.attack,
         text: n == 1 ? tr('Riga nemica!', 'Enemy row!') : tr('$n righe nemiche!', '$n enemy rows!'), y: rows - 3));
     _check();
@@ -636,7 +746,7 @@ class Game {
     if (!playing) return;
     if (diver.y < ice) {
       _lose(Cause.ice);
-    } else if (diver.y == rows - 1) {
+    } else if (diver.y == rows - 1 && !level.boss) {
       status = Status.win;
     }
   }
@@ -671,6 +781,8 @@ class Game {
       _check();
       if (!playing) return;
     }
+    _world(ms);
+    if (!playing) return;
     if (broken) {
       _brokenWait -= ms;
       if (_brokenWait <= 0) _discard();
@@ -682,6 +794,107 @@ class Game {
     } else {
       _rest += ms;
       if (_rest >= 550) _lock();
+    }
+  }
+
+  /// Granchi, meduse, anguilla, corrente e piovra.
+  void _world(double ms) {
+    for (final c in List.of(critters)) {
+      c.clock += ms;
+      if (c.kind == Kind.crab) {
+        if (c.clock < 800) continue;
+        c.clock = 0;
+        if (_freeFor(c.x, c.y + 1) && !_pieceAt(c.x, c.y + 1)) {
+          c.y++;
+          continue;
+        }
+        final nx = c.x + c.dir;
+        if (diver.x == nx && diver.y == c.y) {
+          // La spinge di una casella, se c'è posto.
+          final px = nx + c.dir;
+          if (px >= 0 &&
+              px < cols &&
+              !Cell.solid(grid[c.y][px]) &&
+              critterAt(px, c.y) == null) {
+            diver = diver.copy(x: px);
+            fx.add(Fx(FxKind.attack, text: tr('Spinta!', 'Pushed!'), y: c.y));
+          } else {
+            c.dir = -c.dir;
+          }
+        } else if (_freeFor(nx, c.y) && !_pieceAt(nx, c.y)) {
+          c.x = nx;
+        } else {
+          c.dir = -c.dir;
+        }
+      } else {
+        if (c.clock < 900) continue;
+        c.clock = 0;
+        if (diver.x == c.x && diver.y == c.y + 1) {
+          diver = diver.copy(stop: 2500, target: -1);
+          critters.remove(c);
+          fx.add(Fx(FxKind.attack,
+              text: tr('Punta dalla medusa!', 'Jellyfish sting!'), y: c.y + 1));
+        } else if (_freeFor(c.x, c.y + 1) && !_pieceAt(c.x, c.y + 1)) {
+          c.y++;
+          c.still = 0;
+        } else if ((c.still += 900) >= 7000) {
+          critters.remove(c);
+        }
+      }
+    }
+    if (level.jelly && (_nextJelly -= ms) <= 0) {
+      _nextJelly = 16000;
+      final free = [
+        for (var x = 0; x < cols; x++)
+          if (_freeFor(x, ice) && !_pieceAt(x, ice)) x,
+      ];
+      if (free.isNotEmpty &&
+          critters.where((c) => c.kind == Kind.jelly).length < 2) {
+        critters.add(
+            Critter(Kind.jelly, free[_coralRnd.nextInt(free.length)], ice));
+      }
+    }
+    if (level.eel && (_nextEel -= ms) <= 0) {
+      _nextEel = 9000;
+      final food = [
+        for (var y = ice + 2; y < rows; y++)
+          for (var x = 0; x < cols; x++)
+            if (grid[y][x] == Cell.rubble || grid[y][x] == Cell.rock) (x, y),
+      ];
+      if (food.isNotEmpty) {
+        final (x, y) = food[_coralRnd.nextInt(food.length)];
+        grid[y][x] = Cell.empty;
+        fx.add(Fx(FxKind.eel, text: tr('Anguilla!', 'Eel!'), y: y, x: x));
+      }
+    }
+    if (level.current != 0 && (_currentClock += ms) >= 2000) {
+      _currentClock = 0;
+      final p = piece.moved(dx: level.current);
+      if (!broken && fits(p)) piece = p;
+    }
+    if (level.boss && octopus > 0) {
+      if (tentacleRow < 0 && (_nextTentacle -= ms) <= 0) {
+        _nextTentacle = 7000;
+        final lo = ice + 2, hi = rows - 2;
+        if (hi > lo) {
+          tentacleRow = lo + _coralRnd.nextInt(hi - lo);
+          tentacleAt = time;
+        }
+      } else if (tentacleRow >= 0 && time - tentacleAt >= 1300) {
+        final r = tentacleRow;
+        tentacleRow = -1;
+        for (var x = cols - 1; x >= cols - 3; x--) {
+          if (grid[r][x] == 0 && !_pieceAt(x, r) && critterAt(x, r) == null) {
+            if (diver.x == x && diver.y == r) {
+              diver = diver.copy(stop: 1500);
+              continue;
+            }
+            grid[r][x] = Cell.rubble;
+          }
+        }
+        fx.add(Fx(FxKind.attack,
+            text: tr('Tentacolo!', 'Tentacle!'), y: r));
+      }
     }
   }
 
@@ -715,6 +928,8 @@ class _Saved {
         glass = g.glass,
         cratesLost = g.cratesLost,
         combos = g.combos,
+        critters = [for (final c in g.critters) c.copy()],
+        octopus = g.octopus,
         time = g.time,
         lastSos = g._lastSos;
 
@@ -722,7 +937,8 @@ class _Saved {
   final Piece piece;
   final Diver diver;
   final int ice, left, signals, pieces, lines, crates, lastSos;
-  final int glass, cratesLost, combos;
+  final int glass, cratesLost, combos, octopus;
+  final List<Critter> critters;
   final double air, time;
   final List<PieceKind> queue;
   final PieceKind? held;
@@ -745,6 +961,11 @@ class _Saved {
     g.glass = glass;
     g.cratesLost = cratesLost;
     g.combos = combos;
+    g.octopus = octopus;
+    g.tentacleRow = -1;
+    g.critters
+      ..clear()
+      ..addAll([for (final c in critters) c.copy()]);
     g.time = time;
     g.spawnedAt = time;
     g._lastSos = lastSos;

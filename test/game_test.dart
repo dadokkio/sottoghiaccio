@@ -107,4 +107,24 @@ void main() {
     expect(g.pieces, placed + 1);
     expect(g.playing, isTrue);
   });
+
+  test('la piovra si batte con le casse esplosive', () {
+    final g = Game(9, seed: 2);
+    expect(g.level.boss, isTrue);
+    expect(g.octopus, 3);
+    // Arrivare sul fondale non basta.
+    g.diver = Diver(x: g.diver.x, y: rows - 1);
+    g.tick(20);
+    expect(g.status, isNot(Status.win));
+  });
+
+  test('il granchio cammina e la medusa scende', () {
+    final g = Game(10, seed: 2);
+    expect(g.critters.where((c) => c.kind == Kind.crab), isNotEmpty);
+    final m = Game(12, seed: 2);
+    for (var i = 0; i < 600; i++) {
+      m.tick(20);
+    }
+    expect(m.critters.where((c) => c.kind == Kind.jelly), isNotEmpty);
+  });
 }

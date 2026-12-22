@@ -10,6 +10,16 @@ abstract final class Cell {
   static const heat = 7;
   static const pick = 8;
 
+  /// Cassa esplosiva: colpisce la piovra.
+  static const bomb = 9;
+
+  // Non sono caselle: servono a presentare creature e fenomeni.
+  static const crab = 20;
+  static const jelly = 21;
+  static const eel = 22;
+  static const current = 23;
+  static const dark = 24;
+
   /// Ferma la palombara (casse e bolle no: ci entra).
   static bool solid(int t) =>
       t == rock || t == rubble || t == glass || t == coral;
@@ -24,6 +34,7 @@ const Map<String, int> _chars = {
   'b': Cell.bubble,
   'i': Cell.heat,
   'p': Cell.pick,
+  'x': Cell.bomb,
 };
 
 class Level {
@@ -34,7 +45,34 @@ class Level {
     required this.falling,
     required this.map,
     this.intro,
+    this.current = 0,
+    this.dark = false,
+    this.jelly = false,
+    this.eel = false,
+    this.boss = false,
   });
+
+  /// Corrente: -1 verso sinistra, 1 verso destra, 0 nessuna.
+  final int current;
+
+  /// Si vede solo intorno alla lampada.
+  final bool dark;
+
+  /// Ogni tanto scende una medusa.
+  final bool jelly;
+
+  /// Ogni tanto un'anguilla mangia un blocco.
+  final bool eel;
+
+  /// Livello della piovra: si vince colpendola con le casse esplosive.
+  final bool boss;
+
+  /// Granchi di partenza: la `k` nella mappa.
+  List<(int, int)> get crabs => [
+        for (var y = 0; y < map.length; y++)
+          for (var x = 0; x < map[y].length; x++)
+            if (map[y][x] == 'k') (x, y),
+      ];
 
   /// Pezzi posati per ogni discesa del ghiaccio.
   final int ice;
@@ -183,12 +221,14 @@ const List<Level> levels = [
     falling: [3, 4, 6, 8],
     map: [
       '##....##',
-      '##p..b##',
+      '##p..bx#',
       '#c.###i#',
-      '##v##.##',
+      '##v#x.##',
       '##.##c##',
-      '####v##.',
+      '#x##v##.',
     ],
+    boss: true,
+    intro: Cell.bomb,
   ),
   // ---- Dal livello 11: tutti gli speciali insieme ----
   Level(
@@ -198,12 +238,13 @@ const List<Level> levels = [
     falling: [3, 4, 6, 7],
     map: [
       '##......',
-      '#v##.a##',
+      '#v#k.a##',
       '#.####c#',
       '###v##.#',
       '##b##..#',
       '####.###',
     ],
+    intro: Cell.crab,
   ),
   Level(
     ice: 5,
@@ -218,6 +259,8 @@ const List<Level> levels = [
       '#.####v#',
       '###.####',
     ],
+    current: 1,
+    intro: Cell.current,
   ),
   Level(
     ice: 5,
@@ -232,6 +275,8 @@ const List<Level> levels = [
       '###v###.',
       '##.#####',
     ],
+    jelly: true,
+    intro: Cell.jelly,
   ),
   Level(
     ice: 4,
@@ -246,6 +291,8 @@ const List<Level> levels = [
       '#.######',
       '####v#.#',
     ],
+    dark: true,
+    intro: Cell.dark,
   ),
   Level(
     ice: 5,
@@ -260,6 +307,8 @@ const List<Level> levels = [
       '##c#..v#',
       '###.####',
     ],
+    eel: true,
+    intro: Cell.eel,
   ),
   Level(
     ice: 4,
@@ -274,6 +323,8 @@ const List<Level> levels = [
       '#.####.#',
       '#.#aa###',
     ],
+    current: -1,
+    jelly: true,
   ),
   Level(
     ice: 5,
@@ -288,6 +339,8 @@ const List<Level> levels = [
       '##c#..v#',
       '#v.#.###',
     ],
+    dark: true,
+    eel: true,
   ),
   Level(
     ice: 4,
@@ -303,6 +356,8 @@ const List<Level> levels = [
       '#v###.##',
       '###.####',
     ],
+    jelly: true,
+    eel: true,
   ),
   Level(
     ice: 5,
@@ -318,6 +373,8 @@ const List<Level> levels = [
       '#.####.#',
       '##v.#v##',
     ],
+    current: 1,
+    dark: true,
   ),
   Level(
     ice: 4,
@@ -326,12 +383,14 @@ const List<Level> levels = [
     falling: [3, 4, 6, 7, 8],
     map: [
       '##.....#',
-      '#vvv.p##',
+      '#vvx.p##',
       '#a###.c#',
       '##.v####',
-      '#c##b#.#',
+      '#c#xb#.#',
       '###.##v#',
-      '#.####a#',
+      '#.##x#a#',
     ],
+    boss: true,
+    eel: true,
   ),
 ];

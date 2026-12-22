@@ -36,6 +36,36 @@ Map<int, (String, String)> get specialInfo => {
         tr('Si allarga ogni 4 pezzi. Toglilo con una riga prima che chiuda i passaggi.',
             'Spreads every 4 pieces. Clear it with a line before it blocks the way.'),
       ),
+      Cell.crab: (
+        tr('Granchio', 'Crab'),
+        tr('Cammina sulle macerie e spinge la palombara di una casella. Un pezzo posato sopra lo schiaccia.',
+            'Walks on the rubble and pushes the diver one cell. A piece landing on it squashes it.'),
+      ),
+      Cell.jelly: (
+        tr('Medusa', 'Jellyfish'),
+        tr('Scende piano e blocca i pezzi nella sua colonna. Se arriva sulla palombara la punge e la ferma per un po’.',
+            'Sinks slowly and blocks pieces in its column. If it reaches the diver it stings and stops her for a while.'),
+      ),
+      Cell.eel: (
+        tr('Anguilla', 'Eel'),
+        tr('Ogni tanto si mangia un blocco: può aprirle la strada o rovinarti una riga.',
+            'Now and then it eats a block: it may open the way or spoil a line.'),
+      ),
+      Cell.current: (
+        tr('Corrente', 'Current'),
+        tr('Ogni due secondi sposta di lato il pezzo che cade.',
+            'Every two seconds it pushes the falling piece sideways.'),
+      ),
+      Cell.dark: (
+        tr('Buio', 'Darkness'),
+        tr('Negli abissi vedi solo intorno alla lampada della palombara e al pezzo che cade.',
+            'In the deep you only see around the diver’s lamp and the falling piece.'),
+      ),
+      Cell.bomb: (
+        tr('Piovra e casse esplosive', 'Octopus and blast crates'),
+        tr('Nei livelli della piovra si vince facendo scoppiare tutte le casse esplosive con la palombara. Il tentacolo segna una riga in rosso e poco dopo la riempie da destra.',
+            'In octopus levels you win by having the diver blow up every blast crate. The tentacle marks a row in red and soon after fills it from the right.'),
+      ),
     };
 
 class Legend extends StatelessWidget {

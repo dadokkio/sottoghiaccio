@@ -132,7 +132,7 @@ class Bot {
     for (var y = max(0, g.diver.y - 1); y < rows; y++) {
       for (var x = 0; x < cols; x++) {
         final t = g.grid[y][x];
-        if (!Cell.crate(t) && t != Cell.glass) continue;
+        if (!Cell.crate(t) && t != Cell.glass && t != Cell.bomb) continue;
         final d = (x - g.diver.x).abs() + (y - g.diver.y).abs() * 2;
         if (d < best) {
           best = d;

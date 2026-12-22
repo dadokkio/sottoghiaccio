@@ -68,10 +68,107 @@ abstract final class Art {
     }
   }
 
+  static void bomb(Canvas c, Offset o, double s) {
+    _box(c, const Color(0xFF5A1A10), o.dx + .5, o.dy + .5, s - 1, s - 1, s * .1);
+    _box(c, const Color(0xFFB8452A), o.dx + s * .08, o.dy + s * .08, s * .84,
+        s * .78, s * .06);
+    _dot(c, const Color(0xFF1B1B1B), o, s, .5, .55, .27);
+    _dot(c, const Color(0xFF555555), o, s, .42, .47, .07);
+    _line(c, Tint.brass, .07, o, s, const [(.6, .32), (.72, .18)]);
+    _dot(c, const Color(0xFFFFE08A), o, s, .76, .15, .08);
+  }
+
+  static void crab(Canvas c, Offset o, double s, double t) {
+    final leg = sin(t / 90) * s * .04;
+    const shell = Color(0xFFE2472A), dark = Color(0xFF8A2416);
+    for (final side in const [-1.0, 1.0]) {
+      for (var i = 0; i < 3; i++) {
+        _line(c, dark, .06, o, s, [
+          (.5 + side * (.18 + i * .06), .7),
+          (.5 + side * (.36 + i * .05), .92 + (i.isEven ? leg / s : -leg / s)),
+        ]);
+      }
+      _line(c, shell, .1, o, s, [(.5 + side * .25, .55), (.5 + side * .42, .35)]);
+      _dot(c, shell, o, s, .5 + side * .43, .3, .1);
+    }
+    c.drawOval(
+        Rect.fromLTWH(o.dx + s * .2, o.dy + s * .45, s * .6, s * .35),
+        Paint()..color = shell);
+    _dot(c, Tint.text, o, s, .42, .48, .05);
+    _dot(c, Tint.text, o, s, .58, .48, .05);
+    _dot(c, Tint.deep, o, s, .42, .48, .025);
+    _dot(c, Tint.deep, o, s, .58, .48, .025);
+  }
+
+  static void jelly(Canvas c, Offset o, double s, double t) {
+    final w = sin(t / 160) * .05;
+    const body = Color(0xCCFF8FB8), line = Color(0xAAFFB8D8);
+    for (var i = 0; i < 4; i++) {
+      final x = .3 + i * .13;
+      _line(c, line, .05, o, s, [(x, .55), (x + w, .75), (x - w, .95)]);
+    }
+    c.drawPath(
+      Path()
+        ..moveTo(o.dx + s * .15, o.dy + s * .58)
+        ..quadraticBezierTo(
+            o.dx + s * .5, o.dy - s * .05, o.dx + s * .85, o.dy + s * .58)
+        ..close(),
+      Paint()..color = body,
+    );
+    _dot(c, const Color(0x88FFFFFF), o, s, .38, .32, .07);
+  }
+
+  static void eel(Canvas c, Offset o, double s, double t) {
+    final p = Path();
+    for (var i = 0; i <= 12; i++) {
+      final u = i / 12;
+      final x = o.dx - s * .3 + u * s * 1.6, y = o.dy + s * (.5 + sin(u * 9 + t / 80) * .12);
+      i == 0 ? p.moveTo(x, y) : p.lineTo(x, y);
+    }
+    c.drawPath(
+        p,
+        Paint()
+          ..color = const Color(0xFF6B8F3A)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * .2
+          ..strokeCap = StrokeCap.round);
+    _dot(c, const Color(0xFFFFE08A), o, s, 1.2, .45, .05);
+  }
+
   static void special(Canvas c, Offset o, double s, int type) {
     const shine = Color(0xFFF4FEFF);
     const pink = Color(0xFFFF6FAE);
     switch (type) {
+      case Cell.bomb:
+        bomb(c, o, s);
+      case Cell.crab:
+        crab(c, o, s, 0);
+      case Cell.jelly:
+        jelly(c, o, s, 0);
+      case Cell.eel:
+        c.save();
+        c.clipRect(Rect.fromLTWH(o.dx, o.dy, s, s));
+        eel(c, o + Offset(-s * .1, 0), s * .8, 0);
+        c.restore();
+      case Cell.current:
+        for (var i = 0; i < 3; i++) {
+          _line(c, const Color(0xFF6FE3DF), .07, o, s,
+              [(.1, .3 + i * .2), (.55, .3 + i * .2), (.45, .2 + i * .2)]);
+          _line(c, const Color(0xFF6FE3DF), .07, o, s,
+              [(.55, .3 + i * .2), (.85, .3 + i * .2)]);
+        }
+      case Cell.dark:
+        _box(c, const Color(0xFF02080B), o.dx, o.dy, s, s, s * .12);
+        c.drawCircle(
+          Offset(o.dx + s * .5, o.dy + s * .5),
+          s * .3,
+          Paint()
+            ..shader = const RadialGradient(
+                    colors: [Color(0xFFFFE08A), Color(0x00FFE08A)])
+                .createShader(Rect.fromCircle(
+                    center: Offset(o.dx + s * .5, o.dy + s * .5),
+                    radius: s * .3)),
+        );
       case Cell.glass:
         _box(c, const Color(0xB09FE9F2), o.dx + 1, o.dy + 1, s - 2, s - 2,
             s * .1);
