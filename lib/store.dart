@@ -27,6 +27,9 @@ class Store {
   static bool tutorialDone = false;
   static String nickname = '';
 
+  /// Partecipa alle classifiche online (scelta esplicita).
+  static bool ranked = false;
+
   /// Livelli dell'editor: nome e codice.
   static final List<(String, String)> myLevels = [];
   static bool showPath = true;
@@ -42,6 +45,7 @@ class Store {
     Music.enabled = p.getBool('music') ?? true;
     tutorialDone = p.getBool('tutorialDone') ?? false;
     nickname = p.getString('nickname') ?? '';
+    ranked = p.getBool('ranked') ?? false;
     for (final e in p.getStringList('myLevels') ?? <String>[]) {
       final i = e.indexOf('|');
       if (i > 0) myLevels.add((e.substring(0, i), e.substring(i + 1)));
@@ -99,6 +103,11 @@ class Store {
   static void setNickname(String v) {
     nickname = v;
     _prefs?.setString('nickname', v);
+  }
+
+  static void setRanked(bool v) {
+    ranked = v;
+    _prefs?.setBool('ranked', v);
   }
 
   static void finishTutorial() {

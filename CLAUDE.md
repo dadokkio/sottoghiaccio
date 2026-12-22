@@ -41,6 +41,9 @@ Firma AAB: segreti `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KE
   veloce, stanze con codice di 5 lettere, stato del campo come stringa ogni 250 ms, `hits` per gli
   attacchi). Config in `FirebaseOptions` nel codice (niente google-services.json né plugin gradle).
   Regole del database: `tool/database.rules.json`. DB: europe-west1.
+  Classifiche (`Rankings` in `online.dart`, punteggi in `core/ranking.dart`, schermata
+  `ui/ranking_screen.dart`): `daily/<aaaammgg>/<uid>` un solo invio al giorno, `descent/<uid>`
+  solo se il record sale. Facoltative: si entra scegliendo un nome (`Store.ranked`).
 - `lib/i18n.dart` italiano/inglese: ogni testo è `tr('italiano', 'english')` accanto al codice.
   Attenzione: `tr(...)` non è const, quindi niente `const` sui widget che lo contengono.
 - `lib/store.dart` salvataggi (shared_preferences), `lib/music.dart`, `lib/audio.dart`
@@ -63,10 +66,12 @@ Firma AAB: segreti `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KE
 ## Stato e prossimi passi
 
 - Fatto: 20 livelli, stelle, trofei, sfida del giorno, perle e negozio, creature e piovra,
-  editor, musica, tutorial, versus IA, versus online (da collaudare su due telefoni).
+  editor, musica, tutorial, versus IA, versus online (da collaudare su due telefoni),
+  classifiche (sfida di oggi e Discesa; regole del database da pubblicare sulla console).
 - Play Store: il vecchio account sviluppatore dell'utente è stato chiuso per inattività; serve un
   account personale nuovo (test chiuso 12 tester × 14 giorni). Mancano: chiave di firma, schermate,
   immagine in evidenza 1024×500, verifica marchio "Sottoghiaccio" su EUIPO/UIBM.
 - Informativa privacy: documento Claude "Sottoghiaccio · Informativa sulla privacy"
   (contatto dadokkio@gmail.com), da rendere pubblico per il link.
-- Idee non fatte: accesso con Google (serve SHA-1 su Firebase), chat/amici online, classifiche.
+- Idee non fatte: accesso con Google (serve SHA-1 su Firebase), chat/amici online, classifica settimanale
+  o del versus.

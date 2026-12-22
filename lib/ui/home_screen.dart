@@ -7,11 +7,13 @@ import '../core/bot.dart';
 import '../core/daily.dart';
 import '../core/levels.dart';
 import '../i18n.dart';
+import '../online.dart';
 import '../store.dart';
 import 'art.dart';
 import 'game_screen.dart';
 import 'editor_screen.dart';
 import 'online_screen.dart';
+import 'ranking_screen.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
 import 'specials_screen.dart';
@@ -29,6 +31,13 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Mode _mode = Mode.values[Store.mode.clamp(0, Mode.values.length - 1)];
+
+  @override
+  void initState() {
+    super.initState();
+    // Risultati rimasti indietro (per esempio senza rete).
+    Rankings.sync();
+  }
 
   Future<void> _open(Widget screen) async {
     await Navigator.of(context)
@@ -197,6 +206,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Tint.onIce,
                   ink: Tint.ice,
                   onTap: () => Share.share(r.share(day.label, tr))),
+            const SizedBox(height: 8),
+            BigButton(tr('Classifica di oggi', 'Today’s leaderboard'),
+                color: Tint.ice,
+                ink: Tint.onIce,
+                onTap: () => _open(const RankingScreen())),
           ],
         ),
       ),
@@ -286,6 +300,11 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 14),
         BigButton(tr('Inizia la discesa', 'Start the descent'),
             onTap: () => _open(const GameScreen(descent: true))),
+        const SizedBox(height: 8),
+        BigButton(tr('Classifica', 'Leaderboard'),
+            color: Tint.panel,
+            ink: Tint.text,
+            onTap: () => _open(const RankingScreen(descent: true))),
       ];
 
   List<Widget> _versus() => [

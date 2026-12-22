@@ -46,11 +46,11 @@ Beneath a sinking ice shelf, a little diver walks on her own through the ruins o
 - Informativa privacy: link pubblico al documento "Sottoghiaccio · Informativa sulla privacy"
 
 ## Sicurezza dei dati (risposte per il modulo)
-- Raccogli o condividi dati utente? **Sì** (solo per la sfida online)
-- Tipi di dati: **ID dispositivo o altri ID** → identificativo anonimo Firebase; **Altri contenuti generati dall'utente** → nome di gioco e stato della partita
+- Raccogli o condividi dati utente? **Sì** (solo per la sfida online e le classifiche, facoltative)
+- Tipi di dati: **ID dispositivo o altri ID** → identificativo anonimo Firebase; **Altri contenuti generati dall'utente** → nome di gioco, stato della partita e risultati in classifica (sfida del giorno, record della Discesa)
 - Scopo: **Funzionalità dell'app**
 - Condivisi con terze parti? **No** (Firebase è un fornitore di servizi, non conta come condivisione)
-- Facoltativi? **Sì**: servono solo se si usa la sfida online
+- Facoltativi? **Sì**: servono solo se si usa la sfida online o si entra in classifica
 - Crittografati in transito? **Sì**
 - Si può chiedere la cancellazione? **Sì**, via email
 - Pubblicità: **No** · Acquisti in app: **No**

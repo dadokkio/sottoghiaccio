@@ -15,6 +15,43 @@
         ".read": "auth != null",
         ".write": "auth != null"
       }
+    },
+    "daily": {
+      "$day": {
+        ".read": "auth != null",
+        ".indexOn": ["score"],
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && $day.matches(/^[0-9]{8}$/) && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['name', 'score', 'won', 'pieces', 'seconds', 'depth', 'at'])",
+          "name": {
+            ".write": "auth != null && auth.uid === $uid && data.exists()",
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"
+          },
+          "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2000000" },
+          "won": { ".validate": "newData.isBoolean()" },
+          "pieces": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
+          "seconds": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "depth": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+          "at": { ".validate": "newData.val() === now || newData.val() === data.val()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "descent": {
+      ".read": "auth != null",
+      ".indexOn": ["score"],
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && (!data.exists() || !newData.exists() || newData.child('score').val() > data.child('score').val())",
+        ".validate": "newData.hasChildren(['name', 'score', 'depth', 'at']) && newData.child('depth').val() === newData.child('score').val()",
+        "name": {
+          ".write": "auth != null && auth.uid === $uid && data.exists()",
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"
+        },
+        "score": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999" },
+        "depth": { ".validate": "newData.isNumber()" },
+        "at": { ".validate": "newData.val() === now || newData.val() === data.val()" },
+        "$other": { ".validate": false }
+      }
     }
   }
 }

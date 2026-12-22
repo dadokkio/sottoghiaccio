@@ -6,8 +6,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 
+import 'core/daily.dart';
 import 'core/game.dart';
 import 'core/levels.dart';
+import 'core/ranking.dart';
+import 'store.dart';
 
 /// Configurazione del progetto Firebase "sottoghiaccio".
 const _options = FirebaseOptions(
@@ -158,6 +161,95 @@ class Online {
       foe: '${host ? v['guest'] : v['host']}',
       foeName: '${host ? v['guestName'] : v['hostName']}',
     );
+  }
+}
+
+/// Classifiche: sfida di oggi e record della Discesa. Si partecipa solo
+/// scegliendo un nome nella schermata delle classifiche (Store.ranked).
+class Rankings {
+  static const top = 50;
+
+  static bool get joined => Store.ranked && Store.nickname.length >= 2;
+
+  static DatabaseReference _daily(Daily d) => Online.db.child('daily/${d.key}');
+  static DatabaseReference get _descent => Online.db.child('descent');
+
+  /// Manda i risultati non ancora inviati. Non lancia mai errori.
+  static Future<void> sync() async {
+    if (!joined || await Online.connect() != null) return;
+    final name = Store.nickname;
+    final day = Daily.today();
+    final r = DailyResult.decode(Store.dailyResult(day.key));
+    if (r != null && Store.stat('dailySent') != day.seed) {
+      try {
+        await _daily(day).child(Online.uid).set({
+          'name': name,
+          'score': dailyScore(r),
+          'won': r.won,
+          'pieces': r.pieces,
+          'seconds': r.seconds,
+          'depth': (r.depth.clamp(0.0, 1.0) * 100).round(),
+          'at': ServerValue.timestamp,
+        });
+      } catch (e) {
+        // Già inviata (un solo tentativo): va bene così.
+        debugPrint('Classifica sfida: $e');
+      }
+      Store.setStat('dailySent', day.seed);
+    }
+    final best = Store.bestDepth;
+    if (best > 0 && best > Store.stat('descentSent')) {
+      try {
+        await _descent.child(Online.uid).set({
+          'name': name,
+          'score': best,
+          'depth': best,
+          'at': ServerValue.timestamp,
+        });
+      } catch (e) {
+        // Sul server c'è già un record più alto (per esempio dopo un azzeramento).
+        debugPrint('Classifica discesa: $e');
+      }
+      Store.setStat('descentSent', best);
+    }
+  }
+
+  /// Cambia il nome anche nelle righe già inviate.
+  static Future<void> rename(String name) async {
+    if (await Online.connect() != null) return;
+    final uid = Online.uid;
+    for (final ref in [_daily(Daily.today()).child(uid), _descent.child(uid)]) {
+      try {
+        if ((await ref.child('score').get()).exists) {
+          await ref.child('name').set(name);
+        }
+      } catch (_) {}
+    }
+  }
+
+  /// Toglie le proprie righe (sfida di oggi e Discesa).
+  static Future<void> leave() async {
+    if (await Online.connect() != null) return;
+    final uid = Online.uid;
+    for (final ref in [_daily(Daily.today()).child(uid), _descent.child(uid)]) {
+      try {
+        await ref.remove();
+      } catch (_) {}
+    }
+  }
+
+  /// Le migliori righe e la propria, se esiste. Lancia se non c'è rete.
+  static Future<(List<RankEntry>, RankEntry?)> fetch({required bool daily}) async {
+    final err = await Online.connect();
+    if (err != null) throw err;
+    final ref = daily ? _daily(Daily.today()) : _descent;
+    final snap = await ref.orderByChild('score').limitToLast(top).get();
+    final rows = ranked([
+      for (final c in snap.children)
+        if (RankEntry.parse(c.key, c.value) case final e?) e,
+    ]);
+    final mine = await ref.child(Online.uid).get();
+    return (rows, RankEntry.parse(Online.uid, mine.value));
   }
 }
 

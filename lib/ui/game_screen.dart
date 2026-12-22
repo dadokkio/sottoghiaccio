@@ -17,6 +17,7 @@ import '../core/stars.dart';
 import '../i18n.dart';
 import '../music.dart';
 import '../online.dart';
+import 'ranking_screen.dart';
 import '../store.dart';
 import '../trophies.dart';
 import 'art.dart';
@@ -384,6 +385,7 @@ class _GameScreenState extends State<GameScreen>
     _pearlsWon = pearls;
     Store.addStat('pearls', pearls);
     _newTrophies = checkTrophies();
+    if (_daily) Rankings.sync();
   }
 
   void _finish() {
@@ -393,6 +395,7 @@ class _GameScreenState extends State<GameScreen>
       if (_descent) {
         _depth++;
         Store.reachedDepth(_depth);
+        Rankings.sync();
         _offer = _depth % 3 == 0 ? _perks.offer(_rnd) : [];
       } else if (!_versus) {
         Store.reached(min(levels.length - 1, _level + 1));
@@ -1073,9 +1076,17 @@ class _GameScreenState extends State<GameScreen>
           color: Tint.brass,
           ink: Tint.onBrass,
           onTap: () => Share.share(text)),
+      const SizedBox(height: 10),
+      _rankButton(),
       _exit,
     ];
   }
+
+  Widget _rankButton() => BigButton(tr('Classifica', 'Leaderboard'),
+      color: Tint.panel,
+      ink: Tint.text,
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => RankingScreen(descent: _descent))));
 
   List<Widget> _descentCard(String stats) {
     final g = _g;
@@ -1114,6 +1125,8 @@ class _GameScreenState extends State<GameScreen>
         _perks.counts.clear();
         _again(0);
       }),
+      const SizedBox(height: 10),
+      _rankButton(),
       _exit,
     ];
   }
