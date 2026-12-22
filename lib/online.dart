@@ -214,6 +214,8 @@ class Match {
     }
     try {
       await _room.child('left/${Online.uid}').set(true);
+      // Uscite tutte e due: la stanza non serve più.
+      if (foeLeft) await _room.remove();
     } catch (_) {}
   }
 }

@@ -353,7 +353,7 @@ class PiecePainter extends CustomPainter {
     final xs = cells.map((c) => c.$1), ys = cells.map((c) => c.$2);
     final x0 = xs.reduce(min), y0 = ys.reduce(min);
     final w = xs.reduce(max) - x0 + 1, h = ys.reduce(max) - y0 + 1;
-    final s = min(17.0, min(size.width / 4, size.height / 2));
+    final s = min(15.0, min(size.width / 4, size.height / 3));
     final o = Offset((size.width - w * s) / 2, (size.height - h * s) / 2);
     for (var i = 0; i < cells.length; i++) {
       final (x, y) = cells[i];

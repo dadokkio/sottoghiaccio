@@ -16,17 +16,16 @@ class Shape {
   final List<(int, int)> cells;
 }
 
+/// Pezzi propri del gioco: da 2, 3 e 5 quadretti, nessuno dei sette classici.
 const List<Shape> shapes = [
-  Shape(3, [(0, 1), (1, 1), (2, 1)]),
-  Shape(2, [(0, 0), (0, 1), (1, 1)]),
-  Shape(4, [(0, 1), (1, 1), (2, 1), (3, 1)]),
-  Shape(2, [(0, 0), (1, 0), (0, 1), (1, 1)]),
-  Shape(3, [(1, 0), (0, 1), (1, 1), (2, 1)]),
-  Shape(3, [(1, 0), (2, 0), (0, 1), (1, 1)]),
-  Shape(3, [(0, 0), (1, 0), (1, 1), (2, 1)]),
-  Shape(3, [(2, 0), (0, 1), (1, 1), (2, 1)]),
-  Shape(3, [(0, 0), (0, 1), (1, 1), (2, 1)]),
-];
+  Shape(2, [(0, 0), (1, 0)]), // sasso doppio
+  Shape(3, [(0, 1), (1, 1), (2, 1)]), // trave
+  Shape(2, [(0, 0), (0, 1), (1, 1)]), // gomito
+  Shape(3, [(0, 0), (1, 0), (0, 1), (1, 1), (0, 2)]), // àncora
+  Shape(3, [(0, 0), (2, 0), (0, 1), (1, 1), (2, 1)]), // ferro di cavallo
+  Shape(3, [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2)]), // squadra
+  Shape(3, [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2)]), // stella marina
+]
 
 /// Quello che si sa di un pezzo prima che cada: forma ed eventuale speciale.
 class PieceKind {

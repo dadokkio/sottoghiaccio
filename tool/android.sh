@@ -25,3 +25,32 @@ elif [ -f android/app/build.gradle ]; then
   grep -q checkReleaseBuilds android/app/build.gradle || \
     printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
 fi
+# Google Play: Android 16 (API 36) e firma con la chiave di caricamento, se c'è.
+if [ -f android/app/build.gradle.kts ]; then
+  sed -i.bak -E 's/targetSdk = flutter\.targetSdkVersion/targetSdk = 36/' android/app/build.gradle.kts
+  rm -f android/app/build.gradle.kts.bak
+  grep -q 'create("upload")' android/app/build.gradle.kts || cat >> android/app/build.gradle.kts <<'KTS'
+
+android {
+    signingConfigs {
+        create("upload") {
+            val path = System.getenv("UPLOAD_KEYSTORE")
+            if (path != null) {
+                storeFile = file(path)
+                storePassword = System.getenv("UPLOAD_STORE_PASSWORD")
+                keyAlias = System.getenv("UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (System.getenv("UPLOAD_KEYSTORE") != null) {
+                signingConfig = signingConfigs.getByName("upload")
+            }
+        }
+    }
+}
+KTS
+fi
+grep -nE 'compileSdk|targetSdk|minSdk' android/app/build.gradle* || true

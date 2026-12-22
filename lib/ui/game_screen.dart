@@ -641,7 +641,7 @@ class _GameScreenState extends State<GameScreen>
         ],
         Text(tr('Prossimi', 'Next')),
         for (final k in _g.queue.take(foe == null ? 2 : 1))
-          CustomPaint(size: const Size(92, 42), painter: PiecePainter(k)),
+          CustomPaint(size: const Size(92, 46), painter: PiecePainter(k)),
         const SizedBox(height: 6),
         _tile(
           onTap: _g.holdUsed ? null : () => _do(_g.hold, 'rotate'),

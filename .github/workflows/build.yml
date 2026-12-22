@@ -28,6 +28,26 @@ jobs:
           path: ~/.android/debug.keystore
           key: debug-keystore-v1
       - run: flutter build apk --release --build-number=${{ github.run_number }}
+      # Pacchetto per Google Play, firmato con la chiave di caricamento se è tra i segreti.
+      - name: AAB per Google Play
+        env:
+          KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            export UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks"
+            echo "Firma con la chiave di caricamento"
+          else
+            echo "Nessuna chiave di caricamento: AAB firmato con la chiave di prova"
+          fi
+          flutter build appbundle --release --build-number=${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sottoghiaccio-aab
+          path: build/app/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
         with:
           name: sottoghiaccio-apk
