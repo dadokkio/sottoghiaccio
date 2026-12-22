@@ -231,9 +231,9 @@ class BoardPainter extends CustomPainter {
       final k = ((g.time - g.tentacleAt) / 1300).clamp(0.0, 1.0);
       final blink = (sin(t / 70) + 1) / 2;
       canvas.drawRect(
-          Rect.fromLTWH(w - s * 3, r * s, s * 3, s),
+          Rect.fromLTWH(w - s * 2, r * s, s * 2, s),
           Paint()..color = Color.fromRGBO(226, 71, 42, .25 + .35 * blink));
-      final reach = s * 3 * Curves.easeIn.transform(k);
+      final reach = s * 2 * Curves.easeIn.transform(k);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
             Rect.fromLTWH(w - reach, r * s + s * .3, reach, s * .4),

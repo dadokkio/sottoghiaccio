@@ -868,7 +868,7 @@ class Game {
     }
     if (level.boss && octopus > 0) {
       if (tentacleRow < 0 && (_nextTentacle -= ms) <= 0) {
-        _nextTentacle = 7000;
+        _nextTentacle = 9000;
         final lo = ice + 2, hi = rows - 2;
         if (hi > lo) {
           tentacleRow = lo + _coralRnd.nextInt(hi - lo);
@@ -877,7 +877,7 @@ class Game {
       } else if (tentacleRow >= 0 && time - tentacleAt >= 1300) {
         final r = tentacleRow;
         tentacleRow = -1;
-        for (var x = cols - 1; x >= cols - 3; x--) {
+        for (var x = cols - 1; x >= cols - 2; x--) {
           if (grid[r][x] == 0 && !_pieceAt(x, r) && critterAt(x, r) == null) {
             if (diver.x == x && diver.y == r) {
               diver = diver.copy(stop: 1500);
