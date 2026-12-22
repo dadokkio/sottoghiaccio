@@ -4,15 +4,19 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../audio.dart';
 import '../core/bot.dart';
+import '../core/daily.dart';
 import '../core/floors.dart';
 import '../core/perks.dart';
 import '../core/game.dart';
 import '../core/levels.dart';
+import '../core/stars.dart';
 import '../i18n.dart';
 import '../store.dart';
+import '../trophies.dart';
 import 'art.dart';
 import 'board_painter.dart';
 import 'legend.dart';
@@ -21,8 +25,16 @@ import 'style.dart';
 enum _Veil { none, intro, pause, outro, end }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, this.level = 0, this.rival, this.descent = false});
+  const GameScreen(
+      {super.key,
+      this.level = 0,
+      this.rival,
+      this.descent = false,
+      this.daily = false});
   final int level;
+
+  /// Sfida del giorno: un solo tentativo.
+  final bool daily;
 
   /// Discesa a piani generati.
   final bool descent;
@@ -57,6 +69,14 @@ class _GameScreenState extends State<GameScreen>
   List<Perk> _offer = [];
 
   bool get _descent => widget.descent;
+  bool get _daily => widget.daily;
+
+  // Risultato della partita appena finita.
+  Stars? _stars;
+  int _newStars = 0;
+  List<Trophy> _newTrophies = [];
+  DailyResult? _dailyResult;
+  Daily? _day;
 
   bool get _versus => widget.rival != null;
   Game get _g => _me.game;
@@ -84,6 +104,17 @@ class _GameScreenState extends State<GameScreen>
 
   void _start(int level) {
     final seed = Random().nextInt(1 << 30);
+    _stars = null;
+    _newStars = 0;
+    _newTrophies = [];
+    if (_daily) {
+      final day = _day = Daily.today();
+      _me = BoardView(Game.custom(day.level, seed: day.seed, undos: 0));
+      // Un solo tentativo: chi esce a metà conta come sconfitta.
+      Store.saveDaily(day.key, _result(_me.game).encode());
+      _veil = _Veil.none;
+      return;
+    }
     if (_descent) {
       _me = BoardView(Game.custom(makeFloor(_depth, _rnd),
           seed: seed, undos: 1 + _perks[Perk.undo], perks: _perks));
@@ -203,8 +234,49 @@ class _GameScreenState extends State<GameScreen>
     setState(() => _veil = _Veil.outro);
   }
 
+  DailyResult _result(Game g) => DailyResult(
+        won: g.status == Status.win,
+        pieces: g.pieces,
+        crates: g.crates,
+        seconds: (g.time / 1000).round(),
+        depth: g.deepest / (rows - 1),
+      );
+
+  /// Statistiche, stelle, sfida del giorno e trofei.
+  void _record() {
+    final g = _g;
+    Store.addStat('games');
+    Store.addStat('lines', g.lines);
+    Store.addStat('crates', g.crates);
+    Store.addStat('glass', g.glass);
+    Store.addStat('combos', g.combos);
+    Store.addStat('pieces', g.pieces);
+    if (_won) Store.addStat('wins');
+    if (_versus && _won && widget.rival == Skill.fierce) Store.addStat('fierce');
+    if (!_versus && !_descent && !_daily) {
+      final st = _stars = Stars.of(g, parFor(_level));
+      _newStars = Store.addStars(_level, st.mask);
+    }
+    final day = _day;
+    if (_daily && day != null) {
+      final r = _dailyResult = _result(g);
+      Store.saveDaily(day.key, r.encode());
+      final yesterday =
+          Daily(day.date.subtract(const Duration(days: 1))).seed;
+      final last = Store.stat('dailyLast');
+      if (last != day.seed) {
+        Store.setStat(
+            'streak', last == yesterday ? Store.stat('streak') + 1 : 1);
+        Store.setStat('dailyLast', day.seed);
+        Store.maxStat('bestStreak', Store.stat('streak'));
+      }
+    }
+    _newTrophies = checkTrophies();
+  }
+
   void _finish() {
     if (_veil != _Veil.outro) return;
+    _record();
     if (_won) {
       if (_descent) {
         _depth++;
@@ -297,7 +369,9 @@ class _GameScreenState extends State<GameScreen>
             child: Text(
               _versus
                   ? tr('Sfida l’IA', 'Versus AI')
-                  : _descent
+                  : _daily
+                      ? tr('Sfida del giorno', 'Daily challenge')
+                      : _descent
                       ? tr('Piano ${_depth + 1}', 'Floor ${_depth + 1}')
                       : tr('Livello ${_level + 1}', 'Level ${_level + 1}'),
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
@@ -647,6 +721,13 @@ class _GameScreenState extends State<GameScreen>
           onTap: () => setState(() => Store.setMuted(!Sfx.muted)),
         ),
         _exit,
+        if (!_versus && !_descent && !_daily) ...[
+          const SizedBox(height: 18),
+          Text(tr('Stelle di questo livello', 'Stars in this level'),
+              style: const TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          ..._starGoals(null),
+        ],
         if (_descent && !_perks.isEmpty) ...[
           const SizedBox(height: 18),
           Text(tr('Potenziamenti: ${_perks.summary}', 'Upgrades: ${_perks.summary}'), style: bodyStyle),
@@ -663,6 +744,7 @@ class _GameScreenState extends State<GameScreen>
         '${g.pieces} pieces, ${g.lines} lines, ${g.crates} crates, '
             '${(g.time / 1000).round()} seconds.');
     if (_descent) return _descentCard(stats);
+    if (_daily) return _dailyCard();
     if (_versus) {
       final f = _foe!.game;
       final why = _won
@@ -676,6 +758,7 @@ class _GameScreenState extends State<GameScreen>
         Text(_won ? tr('Hai vinto', 'You win') : tr('Hai perso', 'You lose'), style: titleStyle),
         const SizedBox(height: 10),
         Text('$why\n$stats', style: bodyStyle),
+        ..._trophyLines(),
         const SizedBox(height: 16),
         BigButton(tr('Rivincita', 'Rematch'), onTap: () => _again(0)),
         _exit,
@@ -688,6 +771,9 @@ class _GameScreenState extends State<GameScreen>
             style: titleStyle),
         const SizedBox(height: 10),
         Text(stats, style: bodyStyle),
+        const SizedBox(height: 14),
+        ..._starGoals(_stars),
+        ..._trophyLines(),
         const SizedBox(height: 16),
         BigButton(last ? tr('Rigioca il ${levels.length}', 'Replay level ${levels.length}') : tr('Livello ${_level + 2}', 'Level ${_level + 2}'),
             onTap: () => _again(last ? _level : _level + 1)),
@@ -706,6 +792,92 @@ class _GameScreenState extends State<GameScreen>
         const SizedBox(height: 10),
       ],
       BigButton(tr('Riprova', 'Try again'), onTap: () => _again(_level)),
+      _exit,
+    ];
+  }
+
+  /// Le tre stelle: obiettivi in pausa, risultato a fine livello.
+  List<Widget> _starGoals(Stars? got) {
+    final par = parFor(_level);
+    final treasure = switch (treasureGoal(levels[_level])) {
+      TreasureGoal.crates => tr('Apri tutte le casse del campo senza perderne',
+          'Open every crate on the board without losing one'),
+      TreasureGoal.glass => tr('Fai rompere tutti i vetri del campo',
+          'Have every pane of glass on the board broken'),
+      TreasureGoal.keep => tr('Non perdere nessuna cassa', 'Lose no crate'),
+    };
+    final had = Store.starsOf(_level);
+    final goals = [
+      (tr('Arriva sul fondale', 'Reach the sea floor'), got?.won, 1),
+      (treasure, got?.treasure, 2),
+      (tr('Arriva entro $par pezzi', 'Get there within $par pieces'),
+          got?.quick, 4),
+    ];
+    return [
+      for (final (text, ok, bit) in goals)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            children: [
+              Icon(
+                (ok ?? (had & bit != 0)) ? Icons.star : Icons.star_border,
+                color: Tint.brass,
+                size: 26,
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(text, style: bodyStyle)),
+              if (_newStars & bit != 0)
+                Text(tr('nuova!', 'new!'),
+                    style: const TextStyle(
+                        color: Tint.brass, fontWeight: FontWeight.w900)),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _trophyLines() => [
+        for (final t in _newTrophies)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.emoji_events, color: Tint.brass),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(tr('Trofeo: ${t.title}', 'Trophy: ${t.title}'),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+          ),
+      ];
+
+  List<Widget> _dailyCard() {
+    final r = _dailyResult ?? _result(_g);
+    final text = r.share(_day?.label ?? '', tr);
+    return [
+      Text(r.won ? tr('Sfida superata', 'Challenge cleared') : tr('Sfida finita', 'Challenge over'),
+          style: titleStyle),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: Tint.deep, borderRadius: BorderRadius.circular(12)),
+        child: Text(text, style: bodyStyle),
+      ),
+      const SizedBox(height: 10),
+      Text(
+          tr('Serie: ${Store.stat('streak')} giorni di fila. Torna domani per una sfida nuova.',
+              'Streak: ${Store.stat('streak')} days in a row. Come back tomorrow for a new one.'),
+          style: const TextStyle(color: Tint.soft)),
+      ..._trophyLines(),
+      const SizedBox(height: 16),
+      BigButton(tr('Condividi il risultato', 'Share your result'),
+          color: Tint.brass,
+          ink: Tint.onBrass,
+          onTap: () => Share.share(text)),
       _exit,
     ];
   }

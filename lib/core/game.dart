@@ -152,6 +152,8 @@ class Game {
     ];
     left = _iceEvery;
     signals = 4 + this.perks[Perk.signal];
+    startCrates = grid.expand((r) => r).where(Cell.crate).length;
+    startGlass = grid.expand((r) => r).where((t) => t == Cell.glass).length;
     var y = 0;
     while (y < rows - 1 && grid[y + 1][1] == 0) {
       y++;
@@ -185,6 +187,16 @@ class Game {
   int lines = 0;
   int crates = 0;
   double time = 0;
+
+  // Per stelle, statistiche e condivisione.
+  int glass = 0;
+  int cratesLost = 0;
+  int combos = 0;
+  int deepest = 0;
+  late final int startCrates;
+  late final int startGlass;
+  double _lastLineAt = -1e9;
+  double _lastCrateAt = -1e9;
 
   /// Istante in cui è comparso il pezzo attuale.
   double spawnedAt = 0;
@@ -398,12 +410,16 @@ class Game {
     final (next, iceRow) = _touch(d, grid, ice);
     diver = next;
     ice = iceRow;
+    deepest = max(deepest, diver.y);
     if (Cell.crate(t)) {
       crates++;
       signals = min(_maxSignals, signals + 1);
+      _lastCrateAt = time;
+      if (time - _lastLineAt < 2500) _combo();
     }
     switch (t) {
       case Cell.glass:
+        glass++;
         fx.add(const Fx(FxKind.glass));
       case Cell.bubble:
         fx.add(Fx(FxKind.bubble, text: tr('Su!', 'Up!'), y: d.y));
@@ -497,13 +513,19 @@ class Game {
     ];
     final n = full.length;
     if (n > 0) {
-      final lost = full.any((y) => grid[y].any(Cell.crate));
+      final lostHere = [
+        for (final y in full) ...grid[y].where(Cell.crate),
+      ].length;
+      final lost = lostHere > 0;
+      cratesLost += lostHere;
       for (final y in full) {
         grid.removeAt(y);
         grid.insert(0, List<int>.filled(cols, 0));
       }
       diver = diver.copy(y: diver.y + full.where((y) => y > diver.y).length);
       lines += n;
+      _lastLineAt = time;
+      if (time - _lastCrateAt < 2500) _combo();
       final gain = airForLines[n] * (1 + .5 * perks[Perk.lungs]);
       air = min(100.0, air + gain);
       fx.add(Fx(
@@ -542,6 +564,16 @@ class Game {
     if (!playing) return;
     _maybeSendAir();
     _spawn(_pull());
+  }
+
+  /// Cassa aperta e riga fatta a poca distanza: un premio.
+  void _combo() {
+    _lastLineAt = _lastCrateAt = -1e9;
+    combos++;
+    signals = min(_maxSignals, signals + 1);
+    air = min(100.0, air + 10);
+    fx.add(Fx(FxKind.crate,
+        text: tr('Combo! +1 segnale', 'Combo! +1 signal'), y: diver.y - 1));
   }
 
   void _lowerIce(int by) {
@@ -680,6 +712,9 @@ class _Saved {
         pieces = g.pieces,
         lines = g.lines,
         crates = g.crates,
+        glass = g.glass,
+        cratesLost = g.cratesLost,
+        combos = g.combos,
         time = g.time,
         lastSos = g._lastSos;
 
@@ -687,6 +722,7 @@ class _Saved {
   final Piece piece;
   final Diver diver;
   final int ice, left, signals, pieces, lines, crates, lastSos;
+  final int glass, cratesLost, combos;
   final double air, time;
   final List<PieceKind> queue;
   final PieceKind? held;
@@ -706,6 +742,9 @@ class _Saved {
     g.pieces = pieces;
     g.lines = lines;
     g.crates = crates;
+    g.glass = glass;
+    g.cratesLost = cratesLost;
+    g.combos = combos;
     g.time = time;
     g.spawnedAt = time;
     g._lastSos = lastSos;

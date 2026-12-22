@@ -12,6 +12,12 @@ class Store {
   static int bestDepth = 0;
   static final Set<int> seen = {};
 
+  /// Stelle per livello, come maschera di 3 bit.
+  static final Map<int, int> stars = {};
+  static final Map<String, int> stats = {};
+  static final Map<String, String> daily = {};
+  static final Set<String> trophies = {};
+
   static int mode = 0;
   static bool haptics = true;
   static bool showPath = true;
@@ -32,6 +38,15 @@ class Store {
     final saved = p.getString('lang') ?? (device == 'it' ? 'it' : 'en');
     lang = saved == 'en' ? Lang.en : Lang.it;
     seen.addAll((p.getStringList('seen') ?? []).map(int.parse));
+    for (final e in p.getStringList('stars') ?? <String>[]) {
+      final [l, m] = e.split(':');
+      stars[int.parse(l)] = int.parse(m);
+    }
+    for (final k in p.getKeys()) {
+      if (k.startsWith('stat_')) stats[k.substring(5)] = p.getInt(k) ?? 0;
+      if (k.startsWith('daily_')) daily[k.substring(6)] = p.getString(k) ?? '';
+    }
+    trophies.addAll(p.getStringList('trophies') ?? []);
   }
 
   static void reached(int level) {
@@ -86,14 +101,68 @@ class Store {
     _prefs?.setStringList('seen', [for (final s in seen) '$s']);
   }
 
+  static int starsOf(int level) => stars[level] ?? 0;
+
+  static int get totalStars => [
+        for (final m in stars.values) m.toRadixString(2).replaceAll('0', '').length,
+      ].fold(0, (a, b) => a + b);
+
+  /// Salva le stelle prese, senza perdere quelle vecchie. Restituisce le nuove.
+  static int addStars(int level, int mask) {
+    final old = starsOf(level);
+    final now = old | mask;
+    stars[level] = now;
+    _prefs?.setStringList(
+        'stars', [for (final e in stars.entries) '${e.key}:${e.value}']);
+    return now & ~old;
+  }
+
+  static int stat(String name) => stats[name] ?? 0;
+
+  static void addStat(String name, [int by = 1]) => setStat(name, stat(name) + by);
+
+  static void setStat(String name, int value) {
+    stats[name] = value;
+    _prefs?.setInt('stat_$name', value);
+  }
+
+  static void maxStat(String name, int value) {
+    if (value > stat(name)) setStat(name, value);
+  }
+
+  static String? dailyResult(String key) => daily[key];
+
+  static void saveDaily(String key, String result) {
+    daily[key] = result;
+    _prefs?.setString('daily_$key', result);
+  }
+
+  static void unlock(String id) {
+    trophies.add(id);
+    _prefs?.setStringList('trophies', trophies.toList());
+  }
+
   /// Cancella livelli sbloccati, record e presentazioni viste.
   static void resetProgress() {
     best = 0;
     bestDepth = 0;
     seen.clear();
-    _prefs
-      ?..remove('best')
-      ..remove('bestDepth')
-      ..remove('seen');
+    stars.clear();
+    stats.clear();
+    daily.clear();
+    trophies.clear();
+    final p = _prefs;
+    if (p == null) return;
+    for (final k in p.getKeys().toList()) {
+      if (k == 'best' ||
+          k == 'bestDepth' ||
+          k == 'seen' ||
+          k == 'stars' ||
+          k == 'trophies' ||
+          k.startsWith('stat_') ||
+          k.startsWith('daily_')) {
+        p.remove(k);
+      }
+    }
   }
 }
