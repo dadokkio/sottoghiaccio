@@ -43,8 +43,8 @@ Map<int, (String, String)> get specialInfo => {
       ),
       Cell.jelly: (
         tr('Medusa', 'Jellyfish'),
-        tr('Scende piano e blocca i pezzi nella sua colonna. Se arriva sulla palombara la punge e la ferma per un po’.',
-            'Sinks slowly and blocks pieces in its column. If it reaches the diver it stings and stops her for a while.'),
+        tr('Scende piano e sbarra la strada alla palombara. Se le arriva addosso la punge e la ferma per un po’. Un pezzo che la tocca la fa scoppiare.',
+            'Sinks slowly and blocks the diver’s way. If it lands on her it stings and stops her for a while. A piece that touches it pops it.'),
       ),
       Cell.eel: (
         tr('Anguilla', 'Eel'),

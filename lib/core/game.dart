@@ -308,7 +308,7 @@ class Game {
         return x >= 0 &&
             x < cols &&
             y < rows &&
-            (y < 0 || (grid[y][x] == 0 && !_jellyAt(x, y)));
+            (y < 0 || grid[y][x] == 0);
       });
 
   Critter? critterAt(int x, int y) {
@@ -317,8 +317,6 @@ class Game {
     }
     return null;
   }
-
-  bool _jellyAt(int x, int y) => critterAt(x, y)?.kind == Kind.jelly;
 
   bool _pieceAt(int x, int y) => piece.cells.any((c) => c.$1 == x && c.$2 == y);
 
@@ -813,6 +811,16 @@ class Game {
 
   /// Granchi, meduse, anguilla, corrente e piovra.
   void _world(double ms) {
+    // Un pezzo che tocca una medusa la fa scoppiare.
+    if (!broken) {
+      for (final c in critters.where((c) => c.kind == Kind.jelly).toList()) {
+        if (_pieceAt(c.x, c.y)) {
+          critters.remove(c);
+          fx.add(Fx(FxKind.lost,
+              text: tr('Medusa scoppiata', 'Jellyfish popped'), y: c.y));
+        }
+      }
+    }
     for (final c in List.of(critters)) {
       c.clock += ms;
       if (c.kind == Kind.crab) {
@@ -857,15 +865,15 @@ class Game {
       }
     }
     if (level.jelly && (_nextJelly -= ms) <= 0) {
-      _nextJelly = 16000;
+      _nextJelly = 14000;
       final free = [
         for (var x = 0; x < cols; x++)
-          if (_freeFor(x, ice) && !_pieceAt(x, ice)) x,
+          if (_freeFor(x, ice + 1) && !_pieceAt(x, ice + 1)) x,
       ];
       if (free.isNotEmpty &&
           critters.where((c) => c.kind == Kind.jelly).length < 2) {
         critters.add(
-            Critter(Kind.jelly, free[_coralRnd.nextInt(free.length)], ice));
+            Critter(Kind.jelly, free[_coralRnd.nextInt(free.length)], ice + 1));
       }
     }
     if (level.eel && (_nextEel -= ms) <= 0) {
