@@ -247,7 +247,7 @@ const List<Level> levels = [
     intro: Cell.crab,
   ),
   Level(
-    ice: 5,
+    ice: 6,
     air: 86,
     gravity: 510,
     falling: [3, 4, 6, 8],
@@ -360,7 +360,7 @@ const List<Level> levels = [
     eel: true,
   ),
   Level(
-    ice: 5,
+    ice: 6,
     air: 86,
     gravity: 520,
     falling: [3, 4, 6, 7, 8],

@@ -53,8 +53,8 @@ Map<int, (String, String)> get specialInfo => {
       ),
       Cell.current: (
         tr('Corrente', 'Current'),
-        tr('Ogni due secondi sposta di lato il pezzo che cade.',
-            'Every two seconds it pushes the falling piece sideways.'),
+        tr('Ogni due secondi e mezzo sposta di lato il pezzo che cade.',
+            'Every two and a half seconds it pushes the falling piece sideways.'),
       ),
       Cell.dark: (
         tr('Buio', 'Darkness'),

@@ -887,7 +887,7 @@ class Game {
         fx.add(Fx(FxKind.eel, text: tr('Anguilla!', 'Eel!'), y: y, x: x));
       }
     }
-    if (level.current != 0 && (_currentClock += ms) >= 2000) {
+    if (level.current != 0 && (_currentClock += ms) >= 2600) {
       _currentClock = 0;
       final p = piece.moved(dx: level.current);
       if (!broken && fits(p)) piece = p;
