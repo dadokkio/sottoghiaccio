@@ -611,8 +611,15 @@ class Game {
       for (final c in critters) {
         c.y += full.where((y) => y > c.y).length;
       }
-      for (var i = 0; i < bombs; i++) {
-        _replaceBomb();
+      // Una cassa esplosiva in una riga completata scoppia anche lei.
+      if (bombs > 0 && level.boss && octopus > 0) {
+        octopus = max(0, octopus - bombs);
+        fx.add(Fx(FxKind.boss,
+            text: octopus > 0
+                ? tr('Colpita! Ne mancano $octopus', 'Hit! $octopus to go')
+                : tr('Piovra sconfitta!', 'Octopus defeated!'),
+            y: full.first));
+        if (octopus == 0) status = Status.win;
       }
       diver = diver.copy(y: diver.y + full.where((y) => y > diver.y).length);
       lines += n;
@@ -666,19 +673,6 @@ class Game {
     air = min(100.0, air + 10);
     fx.add(Fx(FxKind.crate,
         text: tr('Combo! +1 segnale', 'Combo! +1 signal'), y: diver.y - 1));
-  }
-
-  /// Cassa esplosiva persa in una riga: ne compare un'altra più in basso.
-  void _replaceBomb() {
-    if (!level.boss) return;
-    final spots = [
-      for (var y = max(diver.y + 1, rows - 4); y < rows; y++)
-        for (var x = 0; x < cols; x++)
-          if (grid[y][x] == Cell.rubble || grid[y][x] == Cell.rock) (x, y),
-    ];
-    if (spots.isEmpty) return;
-    final (x, y) = spots[_coralRnd.nextInt(spots.length)];
-    grid[y][x] = Cell.bomb;
   }
 
   void _lowerIce(int by) {

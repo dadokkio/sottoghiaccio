@@ -63,8 +63,8 @@ Map<int, (String, String)> get specialInfo => {
       ),
       Cell.bomb: (
         tr('Piovra e casse esplosive', 'Octopus and blast crates'),
-        tr('Nei livelli della piovra si vince facendo scoppiare tutte le casse esplosive con la palombara. Il tentacolo segna una riga in rosso e poco dopo la riempie da destra.',
-            'In octopus levels you win by having the diver blow up every blast crate. The tentacle marks a row in red and soon after fills it from the right.'),
+        tr('Nei livelli della piovra si vince facendo scoppiare tutte le casse esplosive: ci passa la palombara oppure completi la loro riga. Il tentacolo segna una riga in rosso e poco dopo la riempie da destra.',
+            'In octopus levels you win by blowing up every blast crate: the diver walks into it or you clear its row. The tentacle marks a row in red and soon after fills it from the right.'),
       ),
     };
 

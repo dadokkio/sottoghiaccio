@@ -38,7 +38,7 @@ class TrophiesScreen extends StatelessWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
-                  childAspectRatio: .95,
+                  childAspectRatio: .78,
                   children: [
                     for (final (label, n) in figures)
                       Container(
@@ -59,6 +59,7 @@ class TrophiesScreen extends StatelessWidget {
                             Text(label,
                                 textAlign: TextAlign.center,
                                 maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                     fontSize: 13, color: Tint.soft)),
                           ],
