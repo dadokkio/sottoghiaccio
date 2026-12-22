@@ -25,6 +25,7 @@ class Store {
   static final Set<String> owned = {'classic', 'lagoon'};
   static bool haptics = true;
   static bool tutorialDone = false;
+  static String nickname = '';
 
   /// Livelli dell'editor: nome e codice.
   static final List<(String, String)> myLevels = [];
@@ -40,6 +41,7 @@ class Store {
     haptics = p.getBool('haptics') ?? true;
     Music.enabled = p.getBool('music') ?? true;
     tutorialDone = p.getBool('tutorialDone') ?? false;
+    nickname = p.getString('nickname') ?? '';
     for (final e in p.getStringList('myLevels') ?? <String>[]) {
       final i = e.indexOf('|');
       if (i > 0) myLevels.add((e.substring(0, i), e.substring(i + 1)));
@@ -92,6 +94,11 @@ class Store {
     Music.enabled = v;
     _prefs?.setBool('music', v);
     if (!v) Music.stop();
+  }
+
+  static void setNickname(String v) {
+    nickname = v;
+    _prefs?.setString('nickname', v);
   }
 
   static void finishTutorial() {

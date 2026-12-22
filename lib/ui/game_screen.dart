@@ -16,6 +16,7 @@ import '../core/levels.dart';
 import '../core/stars.dart';
 import '../i18n.dart';
 import '../music.dart';
+import '../online.dart';
 import '../store.dart';
 import '../trophies.dart';
 import 'art.dart';
@@ -34,7 +35,8 @@ class GameScreen extends StatefulWidget {
       this.descent = false,
       this.daily = false,
       this.custom,
-      this.tutorial = false});
+      this.tutorial = false,
+      this.online});
   final int level;
 
   /// Sfida del giorno: un solo tentativo.
@@ -45,6 +47,9 @@ class GameScreen extends StatefulWidget {
 
   /// Partita guidata per imparare i comandi.
   final bool tutorial;
+
+  /// Sfida in diretta contro un'altra persona.
+  final Match? online;
 
   /// Discesa a piani generati.
   final bool descent;
@@ -123,7 +128,9 @@ class _GameScreenState extends State<GameScreen>
   DailyResult? _dailyResult;
   Daily? _day;
 
-  bool get _versus => widget.rival != null;
+  bool get _versus => widget.rival != null || widget.online != null;
+  Match? get _net => widget.online;
+  String get _foeName => _net?.foeName ?? widget.rival?.label ?? '';
   Game get _g => _me.game;
 
   @override
@@ -139,6 +146,7 @@ class _GameScreenState extends State<GameScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     Music.stop();
+    _net?.close();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();
@@ -182,8 +190,16 @@ class _GameScreenState extends State<GameScreen>
       _veil = _Veil.none;
       return;
     }
-    if (_versus) {
-      _level = 2 + Random().nextInt(levels.length - 2);
+    final net = _net;
+    if (net != null) {
+      _level = net.level;
+      _me = BoardView(Game(_level, seed: net.seed, undos: 0));
+      _foe = BoardView(Game(_level, seed: net.seed, undos: 0));
+      net.listen();
+      _veil = _Veil.none;
+    } else if (_versus) {
+      final lv = versusLevels;
+      _level = lv[Random().nextInt(lv.length)];
       _me = BoardView(Game(_level, seed: seed, undos: 0));
       final other = Game(_level, seed: seed, undos: 0);
       _foe = BoardView(other);
@@ -206,7 +222,17 @@ class _GameScreenState extends State<GameScreen>
     if (_veil == _Veil.none && !_aiming) {
       _g.tick(ms);
       final foe = _foe;
-      if (foe != null && _g.playing) {
+      final net = _net;
+      if (foe != null && net != null && _g.playing) {
+        final s = net.foeState;
+        if (s != null) applyState(foe.game, s);
+        if (net.foeLeft && foe.game.playing) foe.game.status = Status.lose;
+        net.attack(_g.attack);
+        _g.attack = 0;
+        _g.receiveRows(net.incoming);
+        net.incoming = 0;
+        net.send(_g);
+      } else if (foe != null && _g.playing) {
         _bot!.tick(ms);
         foe.game.tick(ms);
         // Attacchi
@@ -298,6 +324,7 @@ class _GameScreenState extends State<GameScreen>
       : _g.status == Status.win;
 
   void _beginOutro() {
+    _net?.send(_g, force: true);
     _me.outroAt = _me.clock;
     _me.outroWin = _won;
     _outroBeat = 0;
@@ -467,7 +494,7 @@ class _GameScreenState extends State<GameScreen>
           Expanded(
             child: Text(
               _versus
-                  ? tr('Sfida l’IA', 'Versus AI')
+                  ? (_net != null ? tr('Online', 'Online') : tr('Sfida l’IA', 'Versus AI'))
                   : _tutorial
                       ? tr('Tutorial', 'Tutorial')
                       : widget.custom != null
@@ -601,7 +628,10 @@ class _GameScreenState extends State<GameScreen>
       mainAxisSize: MainAxisSize.min,
       children: [
         if (foe != null) ...[
-          Text(widget.rival!.label, style: const TextStyle(color: Tint.soft)),
+          Text(_foeName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Tint.soft)),
           const SizedBox(height: 4),
           CustomPaint(
             size: const Size(88, 88 * rows / cols),
@@ -900,7 +930,9 @@ class _GameScreenState extends State<GameScreen>
       final why = _won
           ? (g.status == Status.win
               ? tr('Sei arrivato sul fondale per primo.', 'You reached the sea floor first.')
-              : tr('La tua avversaria non ce l’ha fatta.', 'Your rival didn’t make it.'))
+              : _net?.foeLeft == true
+                  ? tr('${_foeName} ha lasciato la partita.', '${_foeName} left the game.')
+                  : tr('La tua avversaria non ce l’ha fatta.', 'Your rival didn’t make it.'))
           : (f.status == Status.win
               ? tr('L’altra palombara è arrivata prima.', 'The other diver got there first.')
               : _why(g.cause).$2);
@@ -910,7 +942,8 @@ class _GameScreenState extends State<GameScreen>
         Text('$why\n$stats', style: bodyStyle),
         ..._trophyLines(),
         const SizedBox(height: 16),
-        BigButton(tr('Rivincita', 'Rematch'), onTap: () => _again(0)),
+        if (_net == null)
+          BigButton(tr('Rivincita', 'Rematch'), onTap: () => _again(0)),
         _exit,
       ];
     }

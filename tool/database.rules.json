@@ -1,0 +1,20 @@
+{
+  "rules": {
+    "queue": {
+      ".read": "auth != null",
+      "$uid": { ".write": "auth != null" }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null"
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

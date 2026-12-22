@@ -11,6 +11,7 @@ import '../store.dart';
 import 'art.dart';
 import 'game_screen.dart';
 import 'editor_screen.dart';
+import 'online_screen.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
 import 'specials_screen.dart';
@@ -288,6 +289,14 @@ class _HomeScreenState extends State<HomeScreen> {
       ];
 
   List<Widget> _versus() => [
+        BigButton(tr('Sfida online', 'Online versus'),
+            onTap: () => _open(const OnlineScreen())),
+        const SizedBox(height: 6),
+        Text(
+            tr('Contro un’altra persona: partita veloce o un’amica con un codice.',
+                'Against another person: quick match or a friend with a code.'),
+            style: const TextStyle(color: Tint.soft)),
+        const SizedBox(height: 18),
         Text(
           tr('Contro l’IA, stesso campo e stessi pezzi: vince chi tocca il fondale per primo. Due o più righe insieme mandano righe di roccia sul fondo dell’avversaria.',
               'Against the AI, same board and same pieces: first to the sea floor wins. Two or more lines at once send rock rows under your rival.'),
