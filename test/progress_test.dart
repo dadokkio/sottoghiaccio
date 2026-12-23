@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sottoghiaccio/core/daily.dart';
 import 'package:sottoghiaccio/core/game.dart';
 import 'package:sottoghiaccio/core/level_code.dart';
-import 'package:sottoghiaccio/core/levels.dart';
 import 'package:sottoghiaccio/core/stars.dart';
 import 'package:sottoghiaccio/i18n.dart';
 
