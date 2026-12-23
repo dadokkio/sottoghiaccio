@@ -42,6 +42,8 @@ Firma AAB: segreti `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KE
   attacchi). Config in `FirebaseOptions` nel codice (niente google-services.json né plugin gradle).
   Regole del database: `tool/database.rules.json`, si pubblicano con
   `firebase deploy --only database --project sottoghiaccio` (vedi `firebase.json`). DB: europe-west1.
+  Ogni modifica alle regole va provata prima con `tool/prova_regole.py` sugli emulatori
+  (comando nel README): se cambia un passaggio di `online.dart`, aggiorna anche lo script.
   Classifiche (`Rankings` in `online.dart`, punteggi in `core/ranking.dart`, schermata
   `ui/ranking_screen.dart`): `daily/<aaaammgg>/<uid>` un solo invio al giorno, `descent/<uid>`
   solo se il record sale. Facoltative: si entra scegliendo un nome (`Store.ranked`).

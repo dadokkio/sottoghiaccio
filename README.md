@@ -105,6 +105,14 @@ Per pubblicare le regole (serve la [CLI di Firebase](https://firebase.google.com
 firebase deploy --only database --project sottoghiaccio
 ```
 
+Prima di pubblicarle si possono provare sugli emulatori locali di Firebase (serve Java):
+lo script simula ogni passaggio del versus e delle classifiche, più una serie di abusi che
+devono essere rifiutati.
+
+```bash
+firebase emulators:exec --only auth,database --project sottoghiaccio "python3 tool/prova_regole.py"
+```
+
 In un fork usa un tuo progetto Firebase: abilita l'accesso anonimo e il Realtime Database,
 sostituisci `FirebaseOptions` in `lib/online.dart` e pubblica le regole con `--project <il-tuo-progetto>`.
 

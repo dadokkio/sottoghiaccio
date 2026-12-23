@@ -10,3 +10,6 @@ android/local.properties
 android/key.properties
 *.jks
 *.keystore
+
+# Emulatori di Firebase
+*-debug.log
