@@ -4,6 +4,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# Una build alla volta per ramo: due build insieme si contendono la release
+# "prova". Quella nuova aspetta che finisca quella in corso.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
