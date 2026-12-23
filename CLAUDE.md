@@ -1,6 +1,6 @@
 # Sottoghiaccio · note per Claude Code
 
-Gioco Android in Flutter, remake con tema proprio di Tetris Plus: si fanno cadere macerie
+Gioco Android in Flutter, puzzle a blocchi originale: si fanno cadere macerie
 per aprire la strada a una palombara che cammina da sola verso il fondale, mentre il ghiaccio
 scende dall'alto. Lingua del progetto: **italiano** (commenti, commit, testi). L'utente parla italiano.
 
@@ -26,8 +26,8 @@ Firma AAB: segreti `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KE
 ## Struttura
 
 - `lib/core/` regole pure, senza Flutter (testabili):
-  - `game.dart` motore: griglia 8×15, pezzi propri (2/3/5 quadretti, **mai i 7 tetramini**:
-    rischio marchio Tetris), palombara (`step`/`path`), ghiaccio, ossigeno, speciali,
+  - `game.dart` motore: griglia 8×15, pezzi propri (2/3/5 quadretti, **mai i 7 tetramini**,
+    e nessun nome o riferimento a giochi con marchio, né nel codice né nei testi), palombara (`step`/`path`), ghiaccio, ossigeno, speciali,
     creature (`Critter`: granchio, medusa), anguilla, corrente, piovra, combo, undo (`_Saved`)
   - `levels.dart` 20 livelli a mano + `Cell` (anche id 20–24 solo per la guida) e simboli mappa:
     `#` roccia `v` vetro `a` cassa d'aria `i` cassa calda `p` piccone `b` bolla `c` corallo
@@ -51,6 +51,8 @@ Firma AAB: segreti `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KE
 - `assets/sounds`, `assets/music`: generati con script Python, nessun file di terzi
 - `docs/prototipo.html` prototipo web originale (regole vecchie, non più allineato)
 - `store/scheda.md` testi Play Store, risposte sicurezza dati e IARC
+- Repo pensato per essere pubblico (licenza MIT): niente segreti, email personali o chiavi nei
+  file; le email dei commit sono quelle impostate nel repo (gmail).
 
 ## Regole di lavoro
 
