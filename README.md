@@ -3,6 +3,16 @@
 Puzzle a blocchi per Android. Una palombara cammina da sola tra le macerie: fai cadere i pezzi
 per aprirle la strada fino al fondale, prima che il ghiaccio la raggiunga o che finisca l'ossigeno.
 
+<p align="center">
+  <img src="docs/img/partita.gif" width="270" alt="Una partita: i pezzi cadono, le righe piene si cancellano e la palombara scende fino alla cassa sul fondale">
+</p>
+
+<p align="center">
+  <img src="docs/img/home.png" width="250" alt="Schermata iniziale con la sfida del giorno e le tre modalità">
+  <img src="docs/img/partita.png" width="250" alt="Una partita: campo, pezzi in arrivo, ossigeno e comandi">
+  <img src="docs/img/sfida.png" width="250" alt="Sfida contro l'IA: a destra il campo dell'avversaria">
+</p>
+
 - **Avventura**: 20 livelli fatti a mano, con stelle e blocchi speciali (vetro, casse d'aria,
   piccone, bolle, corallo…), creature e la piovra
 - **Discesa**: piani generati sempre più profondi, con un potenziamento ogni tre piani
