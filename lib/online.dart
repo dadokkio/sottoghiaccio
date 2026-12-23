@@ -73,6 +73,13 @@ class Online {
     return code;
   }
 
+  /// Toglie una stanza creata e mai cominciata (l'host ha annullato).
+  static Future<void> dropRoom(String code) async {
+    try {
+      await db.child('rooms/$code').remove();
+    } catch (_) {}
+  }
+
   /// Entra in una stanza. Errore come testo, o null.
   static Future<String?> joinRoom(String code, String name) async {
     final snap = await db.child('rooms/$code').get();

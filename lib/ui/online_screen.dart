@@ -26,6 +26,9 @@ class _OnlineScreenState extends State<OnlineScreen> {
   final _join = TextEditingController();
   int _attempt = 0;
 
+  /// La partita è partita: da qui la stanza la gestisce la partita.
+  bool _started = false;
+
   @override
   void initState() {
     super.initState();
@@ -35,6 +38,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
   @override
   void dispose() {
     if (_phase == _Phase.searching) Online.cancelQueue();
+    if (_phase == _Phase.hosting && !_started) Online.dropRoom(_code);
     _name.dispose();
     _join.dispose();
     super.dispose();
@@ -66,6 +70,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
     try {
       final match = await Online.enter(code);
       if (!mounted || attempt != _attempt) return;
+      _started = true;
       await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
           builder: (_) => GameScreen(online: match)));
     } catch (e) {
@@ -138,6 +143,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
 
   void _back() {
     if (_phase == _Phase.searching) Online.cancelQueue();
+    if (_phase == _Phase.hosting) Online.dropRoom(_code);
     _attempt++;
     setState(() => _phase = _Phase.menu);
   }
