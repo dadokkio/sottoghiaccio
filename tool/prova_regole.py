@@ -156,6 +156,10 @@ expect(ok, 'anna cambia nome', 'PUT', 'daily/20261223/anna/name', 'anna', 'Annin
 expect(no, 'bea cambia il nome di anna', 'PUT', 'daily/20261223/anna/name', 'bea', 'Pippo')
 expect(ok, 'bea legge la classifica', 'GET', 'daily/20261223', 'bea')
 expect(ok, 'anna esce dalla classifica', 'DELETE', 'daily/20261223/anna', 'anna')
+expect(ok, 'anna manda la sfida di ieri', 'PUT', 'daily/20261222/anna', 'anna', day)
+expect(no, 'bea cancella la sfida di anna', 'DELETE', 'daily/20261222/anna', 'bea')
+expect(ok, 'anna toglie anche la sfida di ieri', 'DELETE', 'daily/20261222/anna', 'anna')
+expect(no, 'giorno non valido', 'PUT', 'daily/ieri/anna', 'anna', day)
 expect(ok, 'anna record discesa 4', 'PUT', 'descent/anna', 'anna',
        {'name': 'Anna', 'score': 4, 'depth': 4, 'at': NOW})
 expect(no, 'anna record discesa più basso', 'PUT', 'descent/anna', 'anna',

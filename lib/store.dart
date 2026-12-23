@@ -30,6 +30,10 @@ class Store {
   /// Partecipa alle classifiche online (scelta esplicita).
   static bool ranked = false;
 
+  /// Giorni della sfida (aaaammgg) mandati alle classifiche, per poterli
+  /// togliere tutti quando si esce.
+  static final Set<String> rankedDays = {};
+
   /// Livelli dell'editor: nome e codice.
   static final List<(String, String)> myLevels = [];
   static bool showPath = true;
@@ -46,6 +50,7 @@ class Store {
     tutorialDone = p.getBool('tutorialDone') ?? false;
     nickname = p.getString('nickname') ?? '';
     ranked = p.getBool('ranked') ?? false;
+    rankedDays.addAll(p.getStringList('rankedDays') ?? []);
     for (final e in p.getStringList('myLevels') ?? <String>[]) {
       final i = e.indexOf('|');
       if (i > 0) myLevels.add((e.substring(0, i), e.substring(i + 1)));
@@ -108,6 +113,17 @@ class Store {
   static void setRanked(bool v) {
     ranked = v;
     _prefs?.setBool('ranked', v);
+  }
+
+  static void addRankedDay(String key) {
+    if (rankedDays.add(key)) {
+      _prefs?.setStringList('rankedDays', rankedDays.toList());
+    }
+  }
+
+  static void forgetRankedDays(Iterable<String> keys) {
+    rankedDays.removeAll(keys.toList());
+    _prefs?.setStringList('rankedDays', rankedDays.toList());
   }
 
   static void finishTutorial() {

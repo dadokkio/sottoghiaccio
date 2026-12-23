@@ -86,8 +86,8 @@ class _RankingScreenState extends State<RankingScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Uscire dalle classifiche?', 'Leave the leaderboards?')),
         content: Text(tr(
-            'Tolgo il tuo nome dalla sfida di oggi e dalla Discesa, e non mando più risultati.',
-            'I’ll remove your name from today’s challenge and the Descent, and stop sending results.')),
+            'Tolgo il tuo nome e i tuoi risultati da tutte le classifiche (sfide di ogni giorno e Discesa), e non mando più risultati.',
+            'I’ll remove your name and results from every leaderboard (every daily challenge and the Descent), and stop sending results.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -99,9 +99,17 @@ class _RankingScreenState extends State<RankingScreen> {
       ),
     );
     if (ok != true) return;
-    Store.setRanked(false);
-    await Rankings.leave();
-    if (mounted) setState(() => _reload++);
+    final done = await Rankings.leave();
+    // Se qualcosa non è andato si resta dentro, così si può riprovare.
+    if (done) Store.setRanked(false);
+    if (!mounted) return;
+    if (!done) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr(
+              'Non sono riuscito a togliere tutti i tuoi risultati. Controlla di essere in rete e riprova.',
+              'I couldn’t remove all your results. Check you are online and try again.'))));
+    }
+    setState(() => _reload++);
   }
 
   @override

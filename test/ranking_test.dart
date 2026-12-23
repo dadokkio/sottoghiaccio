@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sottoghiaccio/core/daily.dart';
 import 'package:sottoghiaccio/core/ranking.dart';
+import 'package:sottoghiaccio/store.dart';
 
 DailyResult _r({bool won = true, int pieces = 30, int seconds = 90, double depth = 1}) =>
     DailyResult(won: won, pieces: pieces, crates: 0, seconds: seconds, depth: depth);
@@ -55,5 +57,18 @@ void main() {
     expect(rows.map((e) => e.uid), ['b', 'c', 'a']);
     expect(placeOf(rows, 'a'), 3);
     expect(placeOf(rows, 'z'), isNull);
+  });
+
+  test('i giorni mandati alle classifiche si ricordano e si dimenticano', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({'rankedDays': ['20261221']});
+    await Store.load();
+    expect(Store.rankedDays, {'20261221'});
+    Store.addRankedDay('20261222');
+    Store.addRankedDay('20261222');
+    final p = await SharedPreferences.getInstance();
+    expect(p.getStringList('rankedDays')!.toSet(), {'20261221', '20261222'});
+    Store.forgetRankedDays(['20261221']);
+    expect(p.getStringList('rankedDays'), ['20261222']);
   });
 }

@@ -195,6 +195,8 @@ class Rankings {
         // Già inviata (un solo tentativo): va bene così.
         debugPrint('Classifica sfida: $e');
       }
+      // Anche se c'era già: è comunque una riga nostra da togliere all'uscita.
+      Store.addRankedDay(day.key);
       Store.setStat('dailySent', day.seed);
     }
     final best = Store.bestDepth;
@@ -214,11 +216,20 @@ class Rankings {
     }
   }
 
+  /// Le proprie righe: ogni sfida mandata (più quella di oggi) e la Discesa.
+  static Map<String?, DatabaseReference> _mine() {
+    final uid = Online.uid;
+    return {
+      for (final k in {...Store.rankedDays, Daily.today().key})
+        k: Online.db.child('daily/$k/$uid'),
+      null: _descent.child(uid),
+    };
+  }
+
   /// Cambia il nome anche nelle righe già inviate.
   static Future<void> rename(String name) async {
     if (await Online.connect() != null) return;
-    final uid = Online.uid;
-    for (final ref in [_daily(Daily.today()).child(uid), _descent.child(uid)]) {
+    for (final ref in _mine().values) {
       try {
         if ((await ref.child('score').get()).exists) {
           await ref.child('name').set(name);
@@ -227,15 +238,23 @@ class Rankings {
     }
   }
 
-  /// Toglie le proprie righe (sfida di oggi e Discesa).
-  static Future<void> leave() async {
-    if (await Online.connect() != null) return;
-    final uid = Online.uid;
-    for (final ref in [_daily(Daily.today()).child(uid), _descent.child(uid)]) {
+  /// Toglie tutte le proprie righe: le sfide di ogni giorno e la Discesa.
+  /// I giorni che non si riescono a togliere restano in memoria per la
+  /// prossima volta. Falso se qualcosa non è andato.
+  static Future<bool> leave() async {
+    if (await Online.connect() != null) return false;
+    final done = <String>[];
+    var ok = true;
+    for (final MapEntry(key: day, value: ref) in _mine().entries) {
       try {
         await ref.remove();
-      } catch (_) {}
+        if (day != null) done.add(day);
+      } catch (_) {
+        ok = false;
+      }
     }
+    Store.forgetRankedDays(done);
+    return ok;
   }
 
   /// Le migliori righe e la propria, se esiste. Lancia se non c'è rete.
